@@ -82,7 +82,10 @@ def _build_pandoc_args(
         args.append(f"--metadata-file={metadata_file_path}")
     if pandoc_config.filters:
         for filter_path in pandoc_config.filters:
-            args.append(f"--lua-filter={filter_path}")
+            # Pandoc runs with cwd=build, so a relative filter path from the
+            # project directory would be resolved against the build tree.
+            resolved = Path(filter_path).resolve()
+            args.append(f"--lua-filter={resolved}")
     return args
 
 

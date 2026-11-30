@@ -6,6 +6,7 @@ from typing import Any, Callable
 from click.testing import CliRunner
 
 from cli.entrypoint import main
+from config.schema import AppConfig, PandocConfig
 from service.commands.build import BuildError, run_build
 
 
@@ -71,6 +72,47 @@ def test_run_build_invokes_pandoc_with_expected_args(
         "absorb_nonvisual_paragraphs.lua",
         "newpage.lua",
     ]
+
+
+def test_run_build_resolves_relative_lua_filters(
+    tmp_path: Path, monkeypatch: object, write_file: Callable
+) -> None:
+    monkeypatch.chdir(tmp_path)
+    src = tmp_path / "src"
+    build = tmp_path / "build"
+    write_file(src / "chapter.md", "# One\n")
+    write_file(tmp_path / ".filters" / "custom.lua", "-- custom filter\n")
+
+    captured_args: Any = None
+
+    def runner(args: Any, *, cwd: Any = None) -> Any:
+        nonlocal captured_args
+        captured_args = list(args)
+        return _completed(args)
+
+    config = AppConfig(
+        pandoc=PandocConfig(
+            bin="pandoc",
+            filters=[".filters/custom.lua"],
+            metadata={},
+            options=[],
+        )
+    )
+
+    run_build(
+        src=src,
+        build=build,
+        to_format="docx",
+        file_name="book",
+        preserve_build=True,
+        runner=runner,
+        config=config,
+    )
+
+    assert captured_args is not None
+    filter_args = [arg for arg in captured_args if arg.startswith("--lua-filter=")]
+    expected = (tmp_path / ".filters" / "custom.lua").resolve()
+    assert filter_args == [f"--lua-filter={expected}"]
 
 
 def test_run_build_raises_when_src_equals_build(
