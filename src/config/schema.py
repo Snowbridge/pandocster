@@ -101,6 +101,9 @@ def default_config(runner: Runner | None = None) -> AppConfig:
             metadata={
                 "lang": "ru",
                 "toc-title": "Оглавление",
+                "mainfont": "Times New Roman",
+                "sansfont": "Arial",
+                "monofont": "Consolas",
             },
             options=[
                 PandocOption(name="toc", value=True),
