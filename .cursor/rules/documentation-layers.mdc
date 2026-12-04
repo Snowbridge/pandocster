@@ -1,0 +1,20 @@
+---
+alwaysApply: true
+---
+
+# Слои документации pandocster
+
+Вся правда о продукте лежит в `documentation/`. Отдельных репозиториев и пайплайнов у слоёв нет.
+
+| Вопрос | Каталог |
+| --- | --- |
+| Что означает слово | `documentation/glossary/` |
+| Зачем продукт | `documentation/product-intent/` |
+| Как устроена система | `documentation/architecture/pandocster.archimate` |
+| Почему выбрали так | `documentation/ADR/` |
+| Что делает команда | `documentation/specifications/` |
+
+Порядок работ: замысел, затем архитектура и ADR, затем спецификации, затем `src/`.
+Карта каталогов — `documentation/README.md`.
+
+`docs/` в корне — образец публикации, не документация продукта.
