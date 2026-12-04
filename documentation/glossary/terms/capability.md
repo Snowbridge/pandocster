@@ -4,7 +4,7 @@
 
 ## Определение
 
-[Capability][capability] описывает, что продукт умеет для [стейкхолдера][stakeholder] устойчиво, при смене реализации.
+Capability описывает, что продукт умеет для [стейкхолдера][stakeholder] устойчиво, при смене реализации.
 Граница — класс проблем и исход, а не перечень команд, экранов или эндпоинтов.
 
 Scope: `process`
@@ -25,7 +25,6 @@ Scope: `process`
 - Не [архитектурное решение][architecture-decision].
 
 <!-- LINKS -->
-[capability]: capability.md
 [stakeholder]: stakeholder.md
 [key-scenario]: key-scenario.md
 [business-goal]: business-goal.md

@@ -4,7 +4,7 @@
 
 ## Определение
 
-[Замысел продукта][product-intent] отвечает, зачем продукт существует и какие [capability][capability] он обязан
+Замысел продукта отвечает, зачем продукт существует и какие [capability][capability] он обязан
 сохранять. Слой не описывает устройство системы и не фиксирует контракт команд. В этом репозитории слой лежит в
 `documentation/product-intent/`.
 
@@ -25,6 +25,5 @@ Scope: `process`
 - Не журнал [архитектурных решений][architecture-decision].
 
 <!-- LINKS -->
-[product-intent]: product-intent.md
 [capability]: capability.md
 [architecture-decision]: architecture-decision.md

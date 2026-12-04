@@ -4,7 +4,7 @@
 
 ## Определение
 
-[Бизнес-цель][business-goal] отвечает на вопрос, какое состояние мира [стейкхолдера][stakeholder] продукт считает
+Бизнес-цель отвечает на вопрос, какое состояние мира [стейкхолдера][stakeholder] продукт считает
 успехом. Цель не называет команду, формат файла и способ реализации. Цели собраны в замысле продукта;
 [capability][capability] трассируется к ним.
 
@@ -25,7 +25,6 @@ Scope: `process`
 - Не архитектурное решение.
 
 <!-- LINKS -->
-[business-goal]: business-goal.md
 [stakeholder]: stakeholder.md
 [capability]: capability.md
 [business-driver]: business-driver.md

@@ -4,7 +4,7 @@
 
 ## Определение
 
-[Индексный файл][index-file] — Markdown-файл с именем `_index.md`. Его [смещение заголовков][header-offset] равно
+Индексный файл — Markdown-файл с именем `_index.md`. Его [смещение заголовков][header-offset] равно
 глубине каталога. У остальных `.md` в том же каталоге смещение на 1 больше, поэтому их заголовки оказываются вложенными
 в заголовок раздела. В порядке сборки индексный файл каталога идёт раньше соседних файлов.
 
@@ -25,7 +25,6 @@ Scope: `product`
 - Не [корень публикации][root-level].
 
 <!-- LINKS -->
-[index-file]: index-file.md
 [header-offset]: header-offset.md
 [typesetting-tool]: typesetting-tool.md
 [reflinks-file]: reflinks-file.md

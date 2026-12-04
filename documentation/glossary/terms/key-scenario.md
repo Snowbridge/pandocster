@@ -4,7 +4,7 @@
 
 ## Определение
 
-[Ключевой сценарий][key-scenario] показывает, что меняется для [стейкхолдера][stakeholder] и какой исход он получает.
+Ключевой сценарий показывает, что меняется для [стейкхолдера][stakeholder] и какой исход он получает.
 Формулировка остаётся верной, если меняются команды и форматы. Сценарий не раскладывается на шаги интерфейса и не
 подменяет собой [capability][capability].
 
@@ -25,7 +25,6 @@ Scope: `process`
 - Не контракт команды.
 
 <!-- LINKS -->
-[key-scenario]: key-scenario.md
 [stakeholder]: stakeholder.md
 [capability]: capability.md
 [business-goal]: business-goal.md

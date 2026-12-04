@@ -4,7 +4,7 @@
 
 ## Определение
 
-[Architecture Decision][architecture-decision] — сам выбор: что принято, в какой ситуации и почему остальные варианты
+Architecture Decision — сам выбор: что принято, в какой ситуации и почему остальные варианты
 отклонены. Выбор не равен реализации и не равен прикладному контракту. Значимый выбор записывается отдельным [ADR][adr].
 
 Scope: `architecture`
@@ -24,6 +24,5 @@ Scope: `architecture`
 - Не [capability][capability].
 
 <!-- LINKS -->
-[architecture-decision]: architecture-decision.md
 [adr]: adr.md
 [capability]: capability.md
