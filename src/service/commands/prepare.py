@@ -60,8 +60,14 @@ def run_prepare(
     _cfg = cfg if cfg is not None else default_config()
     diagrams = _cfg.diagrams
 
-    mermaid_is_enabled = diagrams is not None and diagrams.mmdc is not None and diagrams.mmdc.enabled
-    graphviz_is_enabled = diagrams is not None and diagrams.graphviz is not None and diagrams.graphviz.enabled
+    mermaid_is_enabled = (
+        diagrams is not None and diagrams.mmdc is not None and diagrams.mmdc.enabled
+    )
+    graphviz_is_enabled = (
+        diagrams is not None
+        and diagrams.graphviz is not None
+        and diagrams.graphviz.enabled
+    )
 
     src_resolved = src.resolve()
     build_resolved = build.resolve()
@@ -230,8 +236,7 @@ def _ensure_resources_dir(build: Path) -> Path:
             ) from exc
     else:
         print(
-            "[pandocster] Warning: resources directory already exists: "
-            f"{resources_dir}"
+            f"[pandocster] Warning: resources directory already exists: {resources_dir}"
         )
 
     return resources_dir
@@ -366,7 +371,7 @@ class NumeratorEngine:
         path: Path,
         line_number: int,
     ) -> str:
-        """Return a newly allocated number. A repeated value id is an error."""
+        """Return a new number plus its suffix. The stored value has no suffix."""
         self._reject_mixed_kind(name, hierarchical, path, line_number)
         if value_id:
             key = (name, value_id)
@@ -393,7 +398,7 @@ class NumeratorEngine:
             self._value_origins[key] = f"{path}:{line_number}"
         if hierarchical and heading_level is not None:
             self._issued_in_heading.add(name)
-        return rendered
+        return rendered + self._config(name).suffix
 
     def reference(
         self,
@@ -447,7 +452,7 @@ class NumeratorEngine:
         config = self._config(name)
         number = self._flat.get(name, config.start)
         self._flat[name] = number + 1
-        return f"{number}{config.suffix}"
+        return str(number)
 
     def _render_hierarchical(self, name: str, heading_level: int | None) -> str:
         config = self._config(name)
@@ -510,10 +515,7 @@ def _heading_components(
 
 
 def _join_number(components: list[int], config: NumeratorConfig) -> str:
-    return (
-        config.delimiter.join(str(component) for component in components)
-        + config.suffix
-    )
+    return config.delimiter.join(str(component) for component in components)
 
 
 def _markdown_heading_level(lines: list[str], index: int) -> int | None:
@@ -832,8 +834,7 @@ def _process_image_line(line: str, path: Path, resources_dir: Path) -> str:
 
         if not image_path.exists():
             print(
-                "[pandocster] Warning: image file not found, skipped: "
-                f"{image_path}",
+                f"[pandocster] Warning: image file not found, skipped: {image_path}",
             )
             return match.group(0)
 
@@ -896,9 +897,12 @@ def _generate_mermaid(
 
     cmd: list[str] = [
         cfg.bin,
-        "-i", str(tmp_path),
-        "-o", str(output_path),
-        "--backgroundColor", "transparent",
+        "-i",
+        str(tmp_path),
+        "-o",
+        str(output_path),
+        "--backgroundColor",
+        "transparent",
     ]
     for opt in cfg.options:
         if opt.value is not None:
@@ -910,7 +914,9 @@ def _generate_mermaid(
     try:
         result = actual_runner(cmd)
         if result.returncode != 0:
-            raise PrepareError(f"mmdc failed (exit {result.returncode}): {result.stderr}")
+            raise PrepareError(
+                f"mmdc failed (exit {result.returncode}): {result.stderr}"
+            )
     finally:
         tmp_path.unlink(missing_ok=True)
 
@@ -945,7 +951,9 @@ def _generate_graphviz(
     try:
         result = actual_runner(cmd)
         if result.returncode != 0:
-            raise PrepareError(f"dot failed (exit {result.returncode}): {result.stderr}")
+            raise PrepareError(
+                f"dot failed (exit {result.returncode}): {result.stderr}"
+            )
     finally:
         tmp_path.unlink(missing_ok=True)
 

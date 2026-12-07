@@ -8,6 +8,7 @@ from pathlib import Path
 
 import click
 
+from config import AppConfig, ConfigError, apply_cli_variables
 from service.command_log import log as command_log_log
 from service.command_log import start as command_log_start
 
@@ -20,6 +21,24 @@ LOG_OPTION = click.option(
     help="Write a timestamped log file (command, file writes, subprocess output).",
     hidden=True,
 )
+
+VARIABLE_OPTION = click.option(
+    "-V",
+    "--variable",
+    "cli_variables",
+    multiple=True,
+    metavar="NAME=VALUE",
+    help="Set a text variable for this run. Repeatable. Overrides the config file.",
+)
+
+
+def apply_run_variables(cfg: AppConfig, arguments: tuple[str, ...]) -> None:
+    """Reject invalid ``--variable`` arguments before a command starts work."""
+    try:
+        apply_cli_variables(cfg, arguments)
+    except ConfigError as exc:
+        click.echo(str(exc), err=True)
+        raise SystemExit(1) from exc
 
 
 def ensure_log_session(log_enabled: bool) -> None:

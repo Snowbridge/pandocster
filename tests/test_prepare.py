@@ -3,6 +3,7 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Callable
 
+import pytest
 from click.testing import CliRunner
 
 from cli.entrypoint import main
@@ -134,3 +135,54 @@ def test_anchor_stays_second_line_when_no_heading(
     assert lines[1].startswith("<!-- @anchor=")
     assert "Just text" in lines[2]
 
+
+def test_prepare_variable_overrides_file_and_leaves_it(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, write_file: Callable
+) -> None:
+    monkeypatch.chdir(tmp_path)
+    config_path = tmp_path / "pandocster.yaml"
+    write_file(
+        config_path,
+        "pandocster:\n  variables:\n    title: from-file\n    kept: stay\n",
+    )
+    yaml_before = config_path.read_text(encoding="utf-8")
+    src = tmp_path / "src"
+    build = tmp_path / "build"
+    write_file(src / "chapter.md", "{{title}} {{kept}} {{extra}}\n")
+
+    result = CliRunner().invoke(
+        main,
+        [
+            "prepare",
+            str(src),
+            str(build),
+            "-V",
+            "title=from-cli",
+            "-V",
+            "extra=a: b",
+            "-V",
+            "title=later",
+        ],
+    )
+
+    assert result.exit_code == 0
+    body = (build / "chapter.md").read_text(encoding="utf-8")
+    assert "later stay a: b" in body
+    assert config_path.read_text(encoding="utf-8") == yaml_before
+
+
+def test_prepare_rejects_invalid_variable_before_prepare(
+    tmp_path: Path, write_file: Callable
+) -> None:
+    src = tmp_path / "src"
+    build = tmp_path / "build"
+    write_file(src / "chapter.md", "Hi\n")
+
+    result = CliRunner().invoke(
+        main,
+        ["prepare", str(src), str(build), "-V", "foo-bar=1"],
+    )
+
+    assert result.exit_code == 1
+    assert "foo-bar=1" in result.output
+    assert not build.exists()

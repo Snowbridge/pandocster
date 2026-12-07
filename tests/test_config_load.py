@@ -10,7 +10,9 @@ from config.load import (
     ConfigError,
     _diagram_tool_to_dict,
     _parse_diagram_tool,
+    apply_cli_variables,
     config_to_dict,
+    parse_cli_variable,
 )
 from config.schema import (
     AppConfig,
@@ -343,3 +345,68 @@ def test_config_to_dict_omits_empty_numerators() -> None:
         numerators={},
     )
     assert "numerators" not in config_to_dict(cfg)["pandocster"]
+
+
+def _app_config(variables: dict | None) -> AppConfig:
+    return AppConfig(
+        pandoc=PandocConfig(bin="pandoc", filters=[], metadata={}, options=[]),
+        variables=variables,
+    )
+
+
+@pytest.mark.parametrize(
+    ("argument", "name", "value"),
+    [
+        ("a=b=c", "a", "b=c"),
+        (" name=value", "name", "value"),
+        ("name= value ", "name", " value "),
+        ("name=", "name", ""),
+    ],
+)
+def test_parse_cli_variable(argument: str, name: str, value: str) -> None:
+    assert parse_cli_variable(argument) == (name, value)
+
+
+@pytest.mark.parametrize(
+    ("argument", "message"),
+    [
+        ("novalue", "expected NAME=VALUE"),
+        ("=value", "letters, digits, and underscores"),
+        ("   =x", "letters, digits, and underscores"),
+        ("foo-bar=1", "letters, digits, and underscores"),
+    ],
+)
+def test_parse_cli_variable_rejects(argument: str, message: str) -> None:
+    with pytest.raises(ConfigError, match=message) as exc_info:
+        parse_cli_variable(argument)
+    assert argument in str(exc_info.value)
+
+
+def test_apply_cli_variables_overrides_left_to_right() -> None:
+    original = {"count": 1, "kept": "file"}
+    cfg = _app_config(original)
+
+    apply_cli_variables(cfg, ["count=01", "title=a: b", "count=02"])
+
+    assert cfg.variables == {"count": "02", "kept": "file", "title": "a: b"}
+    assert cfg.variables is not original
+    assert original == {"count": 1, "kept": "file"}
+
+
+def test_apply_cli_variables_noop_when_empty() -> None:
+    variables = {"count": 1}
+    cfg = _app_config(variables)
+
+    apply_cli_variables(cfg, [])
+
+    assert cfg.variables is variables
+
+
+def test_apply_cli_variables_rejects_without_replacing_map() -> None:
+    variables = {"count": 1}
+    cfg = _app_config(variables)
+
+    with pytest.raises(ConfigError):
+        apply_cli_variables(cfg, ["ok=1", "bad"])
+
+    assert cfg.variables is variables

@@ -2,7 +2,13 @@
 
 from __future__ import annotations
 
-from .load import ConfigError, config_to_dict, load_config
+from .load import (
+    ConfigError,
+    apply_cli_variables,
+    config_to_dict,
+    load_config,
+    parse_cli_variable,
+)
 from .schema import (
     AppConfig,
     DiagramOption,
@@ -23,7 +29,9 @@ __all__ = [
     "NumeratorConfig",
     "PandocConfig",
     "PandocOption",
+    "apply_cli_variables",
     "config_to_dict",
     "default_config",
     "load_config",
+    "parse_cli_variable",
 ]

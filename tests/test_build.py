@@ -3,6 +3,7 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any, Callable
 
+import pytest
 from click.testing import CliRunner
 
 from cli.entrypoint import main
@@ -186,3 +187,95 @@ def test_cli_build_smoke(
     # We cannot guarantee pandoc is installed in the test environment,
     # but the command must produce some output (either success or error).
     assert result.output.strip() != ""
+
+
+def test_cli_build_passes_variable_into_run(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.chdir(tmp_path)
+    src = tmp_path / "src"
+    src.mkdir()
+    captured: dict[str, AppConfig] = {}
+
+    def fake_run_build(**kwargs: Any) -> Path:
+        captured["config"] = kwargs["config"]
+        return tmp_path / "out.html"
+
+    monkeypatch.setattr("cli.build.run_build", fake_run_build)
+
+    result = CliRunner().invoke(
+        main,
+        [
+            "build",
+            str(src),
+            str(tmp_path / "build"),
+            "--to",
+            "html",
+            "-V",
+            "count=01",
+        ],
+    )
+
+    assert result.exit_code == 0
+    assert captured["config"].variables is not None
+    assert captured["config"].variables["count"] == "01"
+
+
+def test_cli_build_prepared_with_variable_does_not_run(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.chdir(tmp_path)
+
+    def fake_run_build(**kwargs: Any) -> Path:
+        raise AssertionError("run_build should not be called")
+
+    monkeypatch.setattr("cli.build.run_build", fake_run_build)
+    src = tmp_path / "src"
+    src.mkdir()
+
+    result = CliRunner().invoke(
+        main,
+        [
+            "build",
+            str(src),
+            str(tmp_path / "build"),
+            "--to",
+            "html",
+            "--prepared",
+            "-V",
+            "name=value",
+        ],
+    )
+
+    assert result.exit_code == 1
+    assert "preparation was skipped" in result.output
+
+
+def test_cli_build_prepared_rejects_bad_variable_first(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.chdir(tmp_path)
+
+    def fake_run_build(**kwargs: Any) -> Path:
+        raise AssertionError("run_build should not be called")
+
+    monkeypatch.setattr("cli.build.run_build", fake_run_build)
+
+    result = CliRunner().invoke(
+        main,
+        [
+            "build",
+            str(tmp_path / "src"),
+            str(tmp_path / "build"),
+            "--to",
+            "html",
+            "--prepared",
+            "-V",
+            "novalue",
+        ],
+    )
+
+    assert result.exit_code == 1
+    assert "expected NAME=VALUE" in result.output
+    assert "novalue" in result.output
+    assert "preparation was skipped" not in result.output

@@ -56,12 +56,10 @@ def test_named_value_is_reused_across_files(
     run_prepare(src, build, _cfg())
 
     assert _body(build / "a.md") == "1. One\n2. Two"
-    assert _body(build / "b.md") == "See 2. and 3.."
+    assert _body(build / "b.md") == "See 2 and 3.."
 
 
-def test_named_example_keeps_full_rendered_value(
-    tmp_path: Path, write_file: Callable
-) -> None:
+def test_reference_omits_suffix(tmp_path: Path, write_file: Callable) -> None:
     src = tmp_path / "src"
     build = tmp_path / "build"
     write_file(
@@ -80,7 +78,7 @@ def test_named_example_keeps_full_rendered_value(
         "2. Consectetur adipiscing elit\n"
         "1. Sed do eiusmod tempor incididunt\n"
         "3. Ut labore et dolore magna aliqua\n"
-        "2. Ut enim ad 1. minim veniam 2."
+        "2. Ut enim ad 1 minim veniam 2"
     )
 
 
@@ -274,8 +272,8 @@ def test_reference_before_generator_uses_later_number(
 
     run_prepare(src, build, _cfg())
 
-    assert _body(build / "222.md") == "See 2. first.\n1. Here."
-    assert _body(build / "444.md") == "2. Later.\nSee 1. back."
+    assert _body(build / "222.md") == "See 2 first.\n1. Here."
+    assert _body(build / "444.md") == "2. Later.\nSee 1 back."
 
 
 def test_repeated_generator_raises(tmp_path: Path, write_file: Callable) -> None:
@@ -322,7 +320,7 @@ def test_reference_does_not_open_heading(tmp_path: Path, write_file: Callable) -
 
     body = _body(build / "chapter.md")
     assert "# 1. Root" in body
-    assert "## 1. Repeated heading" in body
+    assert "## 1 Repeated heading" in body
     assert "1.1. Body" in body
 
 
@@ -354,3 +352,50 @@ def test_reflinks_file_is_not_numbered(
 
     assert "{{#}} Skip" in (build / "999-reflinks.md").read_text(encoding="utf-8")
     assert _body(build / "chapter.md") == "1. Keep"
+
+
+def test_generator_keeps_suffix_and_reference_drops_it(
+    tmp_path: Path, write_file: Callable
+) -> None:
+    src = tmp_path / "src"
+    build = tmp_path / "build"
+    write_file(
+        src / "chapter.md",
+        "{{#:para:item}}\nв пункте {{#=:para:item}}.\n",
+    )
+
+    run_prepare(src, build, _cfg())
+
+    assert _body(build / "chapter.md") == "1.\nв пункте 1."
+
+
+def test_hierarchical_reference_keeps_delimiter(
+    tmp_path: Path, write_file: Callable
+) -> None:
+    src = tmp_path / "src"
+    build = tmp_path / "build"
+    write_file(
+        src / "chapter.md",
+        "# {{##:h:root}} Root\n## {{##:h:child}} Child\nSee {{##=:h:child}} end\n",
+    )
+
+    run_prepare(src, build, _cfg())
+
+    body = _body(build / "chapter.md")
+    assert "## 1.1. Child" in body
+    assert "See 1.1 end" in body
+
+
+def test_empty_suffix_makes_reference_match_generator(
+    tmp_path: Path, write_file: Callable
+) -> None:
+    src = tmp_path / "src"
+    build = tmp_path / "build"
+    write_file(
+        src / "chapter.md",
+        "{{#:para:item}} Item\nSee {{#=:para:item}} again\n",
+    )
+
+    run_prepare(src, build, _cfg({"para": NumeratorConfig(suffix="")}))
+
+    assert _body(build / "chapter.md") == "1 Item\nSee 1 again"

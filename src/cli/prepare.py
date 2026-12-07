@@ -11,19 +11,33 @@ from config import load_config
 from service.command_log import make_logging_runner
 from service.commands.prepare import PrepareError, run_prepare
 
-from .entrypoint import LOG_OPTION, ensure_log_session, main
+from .entrypoint import (
+    LOG_OPTION,
+    VARIABLE_OPTION,
+    apply_run_variables,
+    ensure_log_session,
+    main,
+)
 
 
 @main.command("prepare", hidden=True)
 @click.pass_context
 @LOG_OPTION
+@VARIABLE_OPTION
 @click.argument("src", type=str, required=True)
 @click.argument("build", type=str, required=False, default="./build")
-def prepare_command(ctx: click.Context, log: bool, src: str, build: str) -> NoReturn:
+def prepare_command(
+    ctx: click.Context,
+    log: bool,
+    cli_variables: tuple[str, ...],
+    src: str,
+    build: str,
+) -> NoReturn:
     """Prepare a build directory from source markdown tree."""
     src_path = Path(src).expanduser().resolve()
     build_path = Path(build).expanduser().resolve()
     cfg = load_config()
+    apply_run_variables(cfg, cli_variables)
     log_enabled = log or ctx.obj.get("log")
     ctx.obj["log"] = log_enabled
     ensure_log_session(log_enabled)
@@ -40,4 +54,3 @@ def prepare_command(ctx: click.Context, log: bool, src: str, build: str) -> NoRe
 
     click.echo(f"Prepared build directory at: {build_path}")
     raise SystemExit(0)
-

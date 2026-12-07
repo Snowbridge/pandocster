@@ -12,7 +12,13 @@ from service.command_log import make_logging_runner
 from service.commands.build import BuildError, run_build
 from service.commands.prepare import PrepareError
 
-from .entrypoint import LOG_OPTION, ensure_log_session, main
+from .entrypoint import (
+    LOG_OPTION,
+    VARIABLE_OPTION,
+    apply_run_variables,
+    ensure_log_session,
+    main,
+)
 
 _TO_CHOICES = [
     "ansi",
@@ -96,6 +102,7 @@ _TO_CHOICES = [
 @main.command("build")
 @click.pass_context
 @LOG_OPTION
+@VARIABLE_OPTION
 @click.argument("src", type=str, required=True)
 @click.argument("build", type=str, required=False, default="./build")
 @click.option(
@@ -130,6 +137,7 @@ _TO_CHOICES = [
 def build_command(
     ctx: click.Context,
     log: bool,
+    cli_variables: tuple[str, ...],
     src: str,
     build: str,
     to_format: str,
@@ -141,6 +149,13 @@ def build_command(
     src_path = Path(src).expanduser().resolve()
     build_path = Path(build).expanduser().resolve()
     config = load_config(Path.cwd())
+    apply_run_variables(config, cli_variables)
+    if prepared and cli_variables:
+        click.echo(
+            "Cannot apply --variable because preparation was skipped (--prepared).",
+            err=True,
+        )
+        raise SystemExit(1)
     log_enabled = log or ctx.obj.get("log")
     ctx.obj["log"] = log_enabled
     ensure_log_session(log_enabled)
@@ -166,4 +181,3 @@ def build_command(
 
     click.echo(f"Built document at: {output_path}")
     raise SystemExit(0)
-

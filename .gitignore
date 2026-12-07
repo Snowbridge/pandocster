@@ -13,7 +13,7 @@ venv/
 env/
 
 # Packaging
-build/
+./build/
 dist/
 *.egg-info/
 
@@ -30,8 +30,8 @@ dist/
 .DS_Store
 Thumbs.db
 
-data
-pandocster.yaml
+./data
+./pandocster.yaml
 
 .coverage
 .coverage.*

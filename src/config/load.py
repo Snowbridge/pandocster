@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import re
+from collections.abc import Iterable
 from pathlib import Path
 from typing import Any
 
@@ -56,7 +57,9 @@ def _parse_diagram_option(raw: Any) -> DiagramOption:
     if name is None:
         raise ConfigError("Diagram option must have 'name'")
     value = raw.get("value")
-    return DiagramOption(name=str(name), value=str(value) if value is not None else None)
+    return DiagramOption(
+        name=str(name), value=str(value) if value is not None else None
+    )
 
 
 def _parse_diagram_tool(raw: Any, tool_name: str) -> DiagramToolConfig:
@@ -79,7 +82,9 @@ def _parse_diagram_tool(raw: Any, tool_name: str) -> DiagramToolConfig:
         options = []
     format_raw = raw.get("format")
     fmt = str(format_raw) if format_raw is not None else "png"
-    return DiagramToolConfig(enabled=enabled, bin=str(bin_name), options=options, format=fmt)
+    return DiagramToolConfig(
+        enabled=enabled, bin=str(bin_name), options=options, format=fmt
+    )
 
 
 def _parse_diagrams(raw: Any) -> DiagramsConfig | None:
@@ -231,6 +236,33 @@ def _parse_variables(raw: Any) -> dict[str, Any]:
     return variables
 
 
+def parse_cli_variable(argument: str) -> tuple[str, str]:
+    """Split one ``--variable`` argument into a name and a string value."""
+    if "=" not in argument:
+        raise ConfigError(
+            f"Invalid --variable argument '{argument}': expected NAME=VALUE"
+        )
+    raw_name, value = argument.split("=", 1)
+    name = raw_name.strip()
+    if _VARIABLE_NAME.fullmatch(name) is None:
+        raise ConfigError(
+            f"Invalid --variable argument '{argument}': "
+            "name must use letters, digits, and underscores"
+        )
+    return name, value
+
+
+def apply_cli_variables(cfg: AppConfig, arguments: Iterable[str]) -> None:
+    """Overlay CLI variables onto a new map. The config file is not written."""
+    parsed = [parse_cli_variable(argument) for argument in arguments]
+    if not parsed:
+        return
+    variables = dict(cfg.variables or {})
+    for name, value in parsed:
+        variables[name] = value
+    cfg.variables = variables
+
+
 def _parse_app_config(raw: Any, defaults: AppConfig) -> AppConfig:
     if raw is None:
         return defaults
@@ -265,7 +297,12 @@ def _diagram_tool_to_dict(tool: DiagramToolConfig) -> dict[str, Any]:
         {"name": o.name, "value": o.value} if o.value is not None else {"name": o.name}
         for o in tool.options
     ]
-    return {"enabled": tool.enabled, "bin": tool.bin, "format": tool.format, "options": options_data}
+    return {
+        "enabled": tool.enabled,
+        "bin": tool.bin,
+        "format": tool.format,
+        "options": options_data,
+    }
 
 
 def config_to_dict(cfg: AppConfig) -> dict[str, Any]:
@@ -302,7 +339,6 @@ def _numerator_to_dict(numerator: NumeratorConfig) -> dict[str, Any]:
         "start": numerator.start,
         "delimiter": numerator.delimiter,
     }
-
 
 
 def _load_and_parse(path: Path, defaults: AppConfig) -> AppConfig:
