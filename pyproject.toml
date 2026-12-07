@@ -1,6 +1,6 @@
 [project]
 name = "pandocster"
-version = "2.6.1"
+version = "2.7.0"
 readme = "README.md"
 license = {file = "LICENSE.txt"}
 authors = [

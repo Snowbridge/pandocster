@@ -22,6 +22,7 @@ pandocster prepare [options] SRC [BUILD]
 | --- | -------------- | -------- |
 | `SRC` | да | Исходный каталог |
 | `BUILD` | нет | Каталог сборки, по умолчанию `./build` |
+| `-V`, `--variable` | нет | Повторяемая. См. [дополнение карты `variables`][variables-cli] |
 | `--log` | нет | Скрытый журнал, см. [общий контракт][cli] |
 
 ## Коды завершения
@@ -49,6 +50,7 @@ prepare: …`.
 
 <!-- LINKS -->
 [build-directory]: ../../../glossary/terms/build-directory.md
+[variables-cli]: ../../platform/config.md#дополнение-с-командной-строки
 [cli]: ../index.md
 [cap-publication]: ../../../product-intent/capability/markdown-publication.md
 [prepares]: ../../../ADR/ADR-26120402-pandoc-renders-python-prepares.md
