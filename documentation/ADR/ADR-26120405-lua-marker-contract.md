@@ -57,7 +57,6 @@ pandoc читают все три и убирают их из результат
 
 ## Ссылки
 
-- [ADR-26120402](ADR-26120402-pandoc-renders-python-prepares.md)
 - [Смещение заголовков][header-offset]
 - [Якорь файла][anchor]
 
