@@ -11,6 +11,16 @@ If a path is known, open that document. Do not scan directories, inspect Git,
 or reread the whole playbook. If a path fails, open the placement map, then
 search only for the missing document.
 
+## Investigation scope
+
+Until the user explicitly says otherwise:
+
+- Work only on the current branch. Do not inspect other branches.
+- Do not search outside this workspace for anything related to the product.
+  The workspace roots are `application` and `../playbook/`.
+- Do not open neighboring or archived chats. Do not use information from
+  other dialogs.
+
 | Question | Document |
 | --- | --- |
 | Where an artifact lives | `documentation/product-intent/product-profile/artifacts.md` |
