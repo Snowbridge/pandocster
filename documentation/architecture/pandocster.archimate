@@ -13,15 +13,15 @@
 &#xD;
 Параметры argv не самостоятельны, для каждого параметра, влияющего на функционирование, есть прообраз в конфиге.&#xD;
 &#xD;
-ConfigStore читает (или генерит дефолтный) конфиг, парсит argv и объединяет по известным только ему правилам конфиг и argv.&#xD;
-Все остальные компоненты приложения получают значения параметров функционирования только и исключительно из ConfigStore и напрямую с опциями и флагами из argv никто не работает.</documentation>
+ConfigStore читает (или генерит дефолтный) YAML-конфиг и объединяет его с уже разобранными параметрами запуска, которые передаёт Bootstrap;&#xD;
+ConfigStore сам argv не разбирает;</documentation>
         </element>
         <element xsi:type="archimate:ApplicationService" name="Чтение и запись YAML-конфига" id="id-c6717b83de4e48059a378cce46631388">
           <documentation>- чтение конфига из файла или генерация конфига полностью из built-in дефолтов, когда в функцию чтения не передано путь-имя файла&#xD;
 - запись конфиг в файл</documentation>
         </element>
         <element xsi:type="archimate:ApplicationService" name="Объединение argv и конфига" id="id-4ff4b3a9b3644c16bb02e08e05c92846">
-          <documentation>Только ConfigStore знает, как правильно объединить argv с конфигом.</documentation>
+          <documentation>Только ConfigStore объединяет уже разобранные параметры запуска с конфигом.</documentation>
         </element>
         <element xsi:type="archimate:ApplicationService" name="Доступ к параметрам функционирования приложения" id="id-c908379389da4ffa926a32a810d10f17">
           <documentation>Объединённые по правилам значения параметров конфига и argv</documentation>
@@ -69,8 +69,7 @@ ConfigStore читает (или генерит дефолтный) конфиг
           <documentation>Получает от MarkdownWalker все нужные исходники в правильном порядке</documentation>
         </element>
         <element xsi:type="archimate:ApplicationFunction" name="Запуск pandoc для вёрстки документа" id="id-9e1d7d0f2a9046d890f186f62bef7087">
-          <documentation>Собирает командную строку на основании ConfigStore, запускает pandocster.&#xD;
-Здесь в pandocster передаются lua-фильтры из конфига и командной строки.</documentation>
+          <documentation>Собирает командную строку на основании ConfigStore, запускает вёрстку.</documentation>
         </element>
         <element xsi:type="archimate:ApplicationFunction" name="Очистка каталога сборки" id="id-834aabdc7ac84ad48856d67e69a64517">
           <documentation>Если не задано --preserve-build, очищает и удаляет каталог сборки (папку build)</documentation>
@@ -135,11 +134,13 @@ ConfigStore читает (или генерит дефолтный) конфиг
 Загрузчик:&#xD;
 - инициализирует журнал выполнения;&#xD;
 - собирает дерево команд из регистраций пакетов;&#xD;
-- передаёт argv в контекст запуска;&#xD;
+- разбирает argv и передаёт разобранные параметры в ConfigStore;&#xD;
 - вызывает пакет выбранной команды.</documentation>
       </element>
       <element xsi:type="archimate:ApplicationProcess" name="Запуск и выполнение" id="id-1065e551914a4b0481bffa133a144778"/>
-      <element xsi:type="archimate:ApplicationFunction" name="Парсинг argv и вычисление пути эффективного конфига" id="id-fefc787a90744acc8a0ae28965d678a4"/>
+      <element xsi:type="archimate:ApplicationFunction" name="Парсинг argv и вычисление пути эффективного конфига" id="id-fefc787a90744acc8a0ae28965d678a4">
+        <documentation>Bootstrap разбирает argv, вычисляет путь эффективного конфига и передаёт разобранные значения в ConfigStore.</documentation>
+      </element>
       <element xsi:type="archimate:ApplicationFunction" name="Чтение эффективного конфига" id="id-d8f3a58b458845308d4d3d9cffe4f9a1"/>
       <element xsi:type="archimate:ApplicationFunction" name="Объединение конфига с параметрами запуска" id="id-96671b7941af44af9ba2dba1f198e346"/>
       <element xsi:type="archimate:ApplicationFunction" name="Конфигурация логгера" id="id-96803fc7428746d59403e97e80855086">
@@ -261,6 +262,10 @@ PandocFiltersWritter знает, сколько должно быть фильт
 Дефолтные фильтры записываются в файловую систему хоста командами `config create --user` и `init --with-default-filters` и эти фильтры включаются в pandocster.yaml, соответствующий команде.&#xD;
 </documentation>
       </element>
+      <element xsi:type="archimate:ApplicationComponent" name="DocumentLayoutProcessor" id="id-2abcf7d0ae1848eebad204eae20ceb43">
+        <documentation>Запускает собирает командную строку и запускает pandoc для вёрстки выходного документа.&#xD;
+Передаёт в pandoc все назначенные конфигом lua-фильтры</documentation>
+      </element>
     </folder>
     <element xsi:type="archimate:DataObject" name="Итоговый свёрстанный документ" id="id-0680c4fd362c480f8f1d629590419187">
       <documentation>Это тот самый один цельный документ, свёрстанный из дерева Markdown, ради которого Pandocster и разрабатывался.</documentation>
@@ -289,12 +294,12 @@ PandocFiltersWritter знает, сколько должно быть фильт
     <element xsi:type="archimate:SystemSoftware" name="LUA engine" id="id-faf97e4aa7184f6a8091273a206225f1"/>
     <element xsi:type="archimate:Artifact" name="LUA Filters" id="id-38908d7e99dd4f5fb353e77d3ac3ec98">
       <documentation>В поставку Pandocster включён набор дефолтных фильтров, однако пользователь может:&#xD;
-- можифицировать и отключать дефолтные&#xD;
+- модифицировать и отключать дефолтные&#xD;
 - добавить свои фильтры&#xD;
 - управлять порядком их применения фильтров</documentation>
     </element>
     <element xsi:type="archimate:SystemSoftware" name="Внешние CLI-генераторы диаграмм" id="id-f8131f56cf9b4e519bb3bd7471432af2"/>
-    <element xsi:type="archimate:TechnologyService" name="Генерация диграмм" id="id-7de3d5166e4849e78c7f5969a315150c"/>
+    <element xsi:type="archimate:TechnologyService" name="Генерация диаграмм" id="id-7de3d5166e4849e78c7f5969a315150c"/>
     <element xsi:type="archimate:Artifact" name="pandocster.yaml" id="id-955cf406a0904cdba5088724f8152a4c"/>
     <element xsi:type="archimate:SystemSoftware" name="zkrebbekx/go-mermaid" id="id-48ecc1ec9eec44a2a3e283f54d5ecb1e">
       <documentation>https://github.com/zkrebbekx/go-mermaid</documentation>
@@ -303,13 +308,14 @@ PandocFiltersWritter знает, сколько должно быть фильт
       <documentation>https://github.com/zkrebbekx/dot2svg</documentation>
     </element>
     <element xsi:type="archimate:TechnologyService" name="Генерация svg-диаграмм по разметке Mermaid" id="id-920c5b8f20064f8ba82025b30e422efa"/>
-    <element xsi:type="archimate:TechnologyService" name="Генерация svg-диаграмм по разметке Graphwiz" id="id-3541fa4b89744c64a0dde316101b4ffd"/>
+    <element xsi:type="archimate:TechnologyService" name="Генерация svg-диаграмм по разметке Graphviz" id="id-3541fa4b89744c64a0dde316101b4ffd"/>
     <element xsi:type="archimate:SystemSoftware" name="os/exec" id="id-d3de0c7198564db68db35620e869deaa"/>
-    <element xsi:type="archimate:TechnologyService" name="Запуск shell-процессов" id="id-e498da8b4695406a87bffdbaf5be6363"/>
+    <element xsi:type="archimate:TechnologyService" name="Запуск процессов" id="id-e498da8b4695406a87bffdbaf5be6363"/>
     <element xsi:type="archimate:SystemSoftware" name="yuin/goldmark/2" id="id-ad57c63e5c9b4aa08f9f6796d11e4a92">
       <documentation>https://github.com/yuin/goldmark</documentation>
     </element>
     <element xsi:type="archimate:TechnologyService" name="Парсер markdown" id="id-fbf259da0cd04c4a913b90525445f4d4"/>
+    <element xsi:type="archimate:TechnologyService" name="Вёрстка выходного файла" id="id-65906de318be4d55b2d046336e5c74fd"/>
   </folder>
   <folder name="Motivation" id="id-ed49fdd6518d42898b19f83041b9a035" type="motivation"/>
   <folder name="Implementation &amp; Migration" id="id-4422fa1a7aa54d268dd4cd1820a65719" type="implementation_migration"/>
@@ -422,8 +428,8 @@ PandocFiltersWritter знает, сколько должно быть фильт
     <element xsi:type="archimate:CompositionRelationship" id="id-0318431ff2bc4495a0f6fa6a71d31fc2" source="id-6d3addb1bdf0492ba17ab54e4931430e" target="id-662fd92ada0146ba84c0f19a0ab0d431"/>
     <element xsi:type="archimate:ServingRelationship" id="id-85ee440e9cde4784bf7a7bb0329d43bc" source="id-554dbe0885f446308806e9296546de62" target="id-c5b4500ed7b345babc2c931631784be4"/>
     <element xsi:type="archimate:ServingRelationship" id="id-44f6f52e3c9647fca09b29fb0f9fcdb0" source="id-662fd92ada0146ba84c0f19a0ab0d431" target="id-c5b4500ed7b345babc2c931631784be4"/>
-    <element xsi:type="archimate:ServingRelationship" id="id-b139fd2e78da4b13b881b741ff8a6385" source="id-554dbe0885f446308806e9296546de62" target="id-9e1d7d0f2a9046d890f186f62bef7087"/>
-    <element xsi:type="archimate:ServingRelationship" id="id-9858a10a24484e3583198da72f4c8127" source="id-662fd92ada0146ba84c0f19a0ab0d431" target="id-9e1d7d0f2a9046d890f186f62bef7087"/>
+    <element xsi:type="archimate:ServingRelationship" id="id-b139fd2e78da4b13b881b741ff8a6385" source="id-554dbe0885f446308806e9296546de62" target="id-2abcf7d0ae1848eebad204eae20ceb43"/>
+    <element xsi:type="archimate:ServingRelationship" id="id-9858a10a24484e3583198da72f4c8127" source="id-662fd92ada0146ba84c0f19a0ab0d431" target="id-2abcf7d0ae1848eebad204eae20ceb43"/>
     <element xsi:type="archimate:CompositionRelationship" id="id-e2114ca6bd49453fa56c2ed2d8411c90" source="id-6d3addb1bdf0492ba17ab54e4931430e" target="id-554dbe0885f446308806e9296546de62"/>
     <element xsi:type="archimate:RealizationRelationship" id="id-fc32428ebf784005a38d9ab327f04429" source="id-d772c846b486405f81a2d696d49ad195" target="id-4944eaeb03a7412ba0329c09a8e59022"/>
     <element xsi:type="archimate:CompositionRelationship" id="id-50e0794188604648a37bcc1363dde2f2" source="id-4944eaeb03a7412ba0329c09a8e59022" target="id-df741a15d5da4b53a39c2e1aedd110c6"/>
@@ -471,16 +477,21 @@ PandocFiltersWritter знает, сколько должно быть фильт
     <element xsi:type="archimate:RealizationRelationship" id="id-9531eb7eb8a1448fa27b6ecdf0d37646" source="id-955cf406a0904cdba5088724f8152a4c" target="id-c0420504923347ae97134232d88ec814"/>
     <element xsi:type="archimate:AssignmentRelationship" id="id-30e387b7e5894328948e0e40815a78e4" source="id-9ba38866a2ea4aef92670441046d2f22" target="id-12710e8593944c589677c417c2b33c7d"/>
     <element xsi:type="archimate:AssignmentRelationship" id="id-8f8b41f9a385457fac64de715d4fbfee" source="id-48ecc1ec9eec44a2a3e283f54d5ecb1e" target="id-12710e8593944c589677c417c2b33c7d"/>
-    <element xsi:type="archimate:RealizationRelationship" id="id-017bdc7567ed4cc8bb0aaba7df103993" source="id-9ba38866a2ea4aef92670441046d2f22" target="id-920c5b8f20064f8ba82025b30e422efa"/>
+    <element xsi:type="archimate:RealizationRelationship" id="id-017bdc7567ed4cc8bb0aaba7df103993" source="id-48ecc1ec9eec44a2a3e283f54d5ecb1e" target="id-920c5b8f20064f8ba82025b30e422efa"/>
     <element xsi:type="archimate:ServingRelationship" id="id-37e8977388314740b53386c343dbbe3a" source="id-920c5b8f20064f8ba82025b30e422efa" target="id-a18e79ac257f4c85b800689e60142c9d"/>
-    <element xsi:type="archimate:RealizationRelationship" id="id-d3689a0e7a374387b2d2d48501bb2ae5" source="id-48ecc1ec9eec44a2a3e283f54d5ecb1e" target="id-3541fa4b89744c64a0dde316101b4ffd"/>
+    <element xsi:type="archimate:RealizationRelationship" id="id-d3689a0e7a374387b2d2d48501bb2ae5" source="id-9ba38866a2ea4aef92670441046d2f22" target="id-3541fa4b89744c64a0dde316101b4ffd"/>
     <element xsi:type="archimate:ServingRelationship" id="id-54db4adc839b4805945d941cb062cbcb" source="id-3541fa4b89744c64a0dde316101b4ffd" target="id-ddefeabdb8414114bf8f09deb76568ce"/>
     <element xsi:type="archimate:AggregationRelationship" id="id-248451dbe6e04b08922412af53192145" source="id-ee17582add234a099451139a3db9aa09" target="id-d3de0c7198564db68db35620e869deaa"/>
     <element xsi:type="archimate:RealizationRelationship" id="id-a6e56b6369fd4250b623503dad158f39" source="id-d3de0c7198564db68db35620e869deaa" target="id-e498da8b4695406a87bffdbaf5be6363"/>
     <element xsi:type="archimate:ServingRelationship" id="id-ad9cedb864524aed87518def2360a917" source="id-e498da8b4695406a87bffdbaf5be6363" target="id-662fd92ada0146ba84c0f19a0ab0d431"/>
     <element xsi:type="archimate:AssignmentRelationship" id="id-b3731f65e0ed4c4f878d5de19bc85993" source="id-ad57c63e5c9b4aa08f9f6796d11e4a92" target="id-12710e8593944c589677c417c2b33c7d"/>
     <element xsi:type="archimate:RealizationRelationship" id="id-bb6f22d38a6348dabd9f414d8f260db8" source="id-ad57c63e5c9b4aa08f9f6796d11e4a92" target="id-fbf259da0cd04c4a913b90525445f4d4"/>
-    <element xsi:type="archimate:ServingRelationship" id="id-f870f20d15764827bb471a3ea6da5994" source="id-fbf259da0cd04c4a913b90525445f4d4" target="id-ac012b761443443e86a7a5eb84552a7c"/>
+    <element xsi:type="archimate:AggregationRelationship" id="id-dcfaf151efe94d8eba5bb1d4eb8d0807" source="id-3a189391df7440ff87dc78831aabf9a1" target="id-51c6d73a2ca74cd0b7f9b548911d36fa"/>
+    <element xsi:type="archimate:RealizationRelationship" id="id-a3a999208fa74b1398dbda821515e9fe" source="id-2cc75d935fe644f7b29c3343c7d9adbf" target="id-65906de318be4d55b2d046336e5c74fd"/>
+    <element xsi:type="archimate:ServingRelationship" id="id-9d7b26893e0141c4a994c2a2b10b3987" source="id-2abcf7d0ae1848eebad204eae20ceb43" target="id-9e1d7d0f2a9046d890f186f62bef7087"/>
+    <element xsi:type="archimate:ServingRelationship" id="id-961acac1c98a4a4398dfce51e7fca4c1" source="id-65906de318be4d55b2d046336e5c74fd" target="id-2abcf7d0ae1848eebad204eae20ceb43"/>
+    <element xsi:type="archimate:ServingRelationship" id="id-97230d746a334b41b454328392bfc16c" source="id-fbf259da0cd04c4a913b90525445f4d4" target="id-fa99c4c7a6444a1da2948deaa61fc6f3"/>
+    <element xsi:type="archimate:CompositionRelationship" id="id-fb092703a263456d891706ae17ca15ae" source="id-6d3addb1bdf0492ba17ab54e4931430e" target="id-2abcf7d0ae1848eebad204eae20ceb43"/>
   </folder>
   <folder name="Views" id="id-a3c422fbf9cb45caaee4b91b4c94d89e" type="diagrams">
     <folder name="CLI" id="id-36ab39bb1f4e4d3abc0e6d8dec30d469">
@@ -514,7 +525,7 @@ PandocFiltersWritter знает, сколько должно быть фильт
           <bounds x="636" y="540" width="216" height="55"/>
           <sourceConnection xsi:type="archimate:Connection" id="id-9d17cdc8e39044989b1b3b2998b65636" source="id-d2215bed6bc94a94bacf850576492641" target="id-46310121f6d448e5888bdd5d19c2059a" archimateRelationship="id-c38315f08a4b4be694d9c638b3bed190"/>
         </child>
-        <child xsi:type="archimate:DiagramObject" id="id-0047461c71704626a54fad2bf18b81df" targetConnections="id-d59c748f80424dacbadbc692aac169d9 id-fb5b419eaca642b1a4ccfd2c7d9ed9d8 id-dbfd22994ebd4c358ad45756ff03cb65 id-d7abb64a301f4d33b123f83b074eaba9" archimateElement="id-9e1d7d0f2a9046d890f186f62bef7087">
+        <child xsi:type="archimate:DiagramObject" id="id-0047461c71704626a54fad2bf18b81df" targetConnections="id-d59c748f80424dacbadbc692aac169d9 id-fb5b419eaca642b1a4ccfd2c7d9ed9d8 id-ec7cde377ccd4c5b8374617de6762a0d" archimateElement="id-9e1d7d0f2a9046d890f186f62bef7087">
           <bounds x="948" y="384" width="216" height="85"/>
           <sourceConnection xsi:type="archimate:Connection" id="id-a2c07b01d15e4011a8d6713c42fe5eec" source="id-0047461c71704626a54fad2bf18b81df" target="id-b64a4c9ace564759b72bf1d295430998" archimateRelationship="id-9449942be7f541dd888fdacb614991f1"/>
         </child>
@@ -528,16 +539,20 @@ PandocFiltersWritter знает, сколько должно быть фильт
           <bounds x="492" y="48" width="181" height="79"/>
         </child>
         <child xsi:type="archimate:DiagramObject" id="id-e0a67d93e970427fb51050ce9fa16238" archimateElement="id-554dbe0885f446308806e9296546de62">
-          <bounds x="894" y="540" width="157" height="55"/>
-          <sourceConnection xsi:type="archimate:Connection" id="id-dbfd22994ebd4c358ad45756ff03cb65" source="id-e0a67d93e970427fb51050ce9fa16238" target="id-0047461c71704626a54fad2bf18b81df" archimateRelationship="id-b139fd2e78da4b13b881b741ff8a6385"/>
+          <bounds x="876" y="696" width="157" height="55"/>
+          <sourceConnection xsi:type="archimate:Connection" id="id-dbfd22994ebd4c358ad45756ff03cb65" source="id-e0a67d93e970427fb51050ce9fa16238" target="id-1e9ca625b2e3455d8a5b5e1fc6391a98" archimateRelationship="id-b139fd2e78da4b13b881b741ff8a6385"/>
         </child>
         <child xsi:type="archimate:DiagramObject" id="id-4ad8f73025a146f1bda01dd3f84bfa0a" archimateElement="id-662fd92ada0146ba84c0f19a0ab0d431">
-          <bounds x="1080" y="540" width="157" height="55"/>
-          <sourceConnection xsi:type="archimate:Connection" id="id-d7abb64a301f4d33b123f83b074eaba9" source="id-4ad8f73025a146f1bda01dd3f84bfa0a" target="id-0047461c71704626a54fad2bf18b81df" archimateRelationship="id-9858a10a24484e3583198da72f4c8127"/>
+          <bounds x="1092" y="696" width="157" height="55"/>
+          <sourceConnection xsi:type="archimate:Connection" id="id-d7abb64a301f4d33b123f83b074eaba9" source="id-4ad8f73025a146f1bda01dd3f84bfa0a" target="id-1e9ca625b2e3455d8a5b5e1fc6391a98" archimateRelationship="id-9858a10a24484e3583198da72f4c8127"/>
         </child>
         <child xsi:type="archimate:DiagramObject" id="id-07e0c0db275b472ab2a618072e6aae1d" archimateElement="id-c908379389da4ffa926a32a810d10f17">
           <bounds x="744" y="48" width="151" height="79"/>
           <sourceConnection xsi:type="archimate:Connection" id="id-de2a72d2a7184a92a7f8d9a5c167f43e" source="id-07e0c0db275b472ab2a618072e6aae1d" target="id-726c067a46884d4fa8f9a087e67c19fd" archimateRelationship="id-e1a9a1a727bb43b3ad479cedb68bd949"/>
+        </child>
+        <child xsi:type="archimate:DiagramObject" id="id-1e9ca625b2e3455d8a5b5e1fc6391a98" targetConnections="id-dbfd22994ebd4c358ad45756ff03cb65 id-d7abb64a301f4d33b123f83b074eaba9" archimateElement="id-2abcf7d0ae1848eebad204eae20ceb43">
+          <bounds x="948" y="540" width="216" height="55"/>
+          <sourceConnection xsi:type="archimate:Connection" id="id-ec7cde377ccd4c5b8374617de6762a0d" source="id-1e9ca625b2e3455d8a5b5e1fc6391a98" target="id-0047461c71704626a54fad2bf18b81df" archimateRelationship="id-9d7b26893e0141c4a994c2a2b10b3987"/>
         </child>
       </element>
       <element xsi:type="archimate:ArchimateDiagramModel" name="Config command" id="id-24e0f3f178be41ddb0b1813bc4244537">
@@ -747,7 +762,7 @@ PandocFiltersWritter знает, сколько должно быть фильт
         <bounds x="1476" y="127" width="120" height="55"/>
       </child>
       <child xsi:type="archimate:DiagramObject" id="id-3d20d840a8bb47ef8b73532a52bf120d" targetConnections="id-9ba558983cac4f3fb45ccd21f93a9f34 id-0432b9b082154c67a04e43d2e890a401" textAlignment="1" archimateElement="id-6d3addb1bdf0492ba17ab54e4931430e">
-        <bounds x="576" y="223" width="1045" height="228"/>
+        <bounds x="576" y="223" width="1213" height="228"/>
         <sourceConnection xsi:type="archimate:Connection" id="id-cdf61a23a60546d0ba9b11ae4b676a5a" source="id-3d20d840a8bb47ef8b73532a52bf120d" target="id-8f1d875212084d29b283c8ba57c07d6b" archimateRelationship="id-86ddd861a78f4bbaa021efc56824bf64"/>
         <sourceConnection xsi:type="archimate:Connection" id="id-0eab823171f24146b47f80b1ae694a69" source="id-3d20d840a8bb47ef8b73532a52bf120d" target="id-f0dba4d2c2ac4dbebc8a2c4e42109ad0" archimateRelationship="id-ae2f77607600409588e51aaca478f4bf"/>
         <sourceConnection xsi:type="archimate:Connection" id="id-7e72d643e1c84737af79b9d41f730457" source="id-3d20d840a8bb47ef8b73532a52bf120d" target="id-0defba7b2f044e788bcb48a062f07f8f" archimateRelationship="id-b5aec0534e184435a56f32a186562546"/>
@@ -759,6 +774,7 @@ PandocFiltersWritter знает, сколько должно быть фильт
         <sourceConnection xsi:type="archimate:Connection" id="id-5eb60e0bc1a646548805d7338c1f1646" source="id-3d20d840a8bb47ef8b73532a52bf120d" target="id-58242bf7235642a68284ab1e91bc5b00" archimateRelationship="id-3049f8d0bcaf46378c0bef33e0884b2a"/>
         <sourceConnection xsi:type="archimate:Connection" id="id-42002d4cc6ae40be81f56fe62b29160d" source="id-3d20d840a8bb47ef8b73532a52bf120d" target="id-d9663d301878425889f05193e0564aec" archimateRelationship="id-e2114ca6bd49453fa56c2ed2d8411c90"/>
         <sourceConnection xsi:type="archimate:Connection" id="id-84a0be461f4c4385abfd5f9cdab2c925" source="id-3d20d840a8bb47ef8b73532a52bf120d" target="id-3adab3cd41114cef8a2dcf1853ccde11" archimateRelationship="id-0318431ff2bc4495a0f6fa6a71d31fc2"/>
+        <sourceConnection xsi:type="archimate:Connection" id="id-3c81ecd5848c4ac29b136ef4b6221330" source="id-3d20d840a8bb47ef8b73532a52bf120d" target="id-c3147d2ea8d6485cb42c7ecc63460cb5" archimateRelationship="id-fb092703a263456d891706ae17ca15ae"/>
         <child xsi:type="archimate:DiagramObject" id="id-be9001ca274740ae9842ea6bf0154d16" targetConnections="id-8b341997841345c4bbd789168f7db1fd" archimateElement="id-be75bc7d4c194099b46e33028741e0e0">
           <bounds x="36" y="36" width="163" height="55"/>
           <sourceConnection xsi:type="archimate:Connection" id="id-8478976cd352419c8e9e0ad5e901508e" source="id-be9001ca274740ae9842ea6bf0154d16" target="id-2f5429315f2b43469550dd4d6182bb2a" archimateRelationship="id-0e8256fd9fad41e3bb70ca5735b93bdc"/>
@@ -781,7 +797,7 @@ PandocFiltersWritter знает, сколько должно быть фильт
           <bounds x="36" y="132" width="163" height="55"/>
         </child>
         <child xsi:type="archimate:DiagramObject" id="id-58242bf7235642a68284ab1e91bc5b00" targetConnections="id-5eb60e0bc1a646548805d7338c1f1646" archimateElement="id-ee7e7dc438e34402aae2fb5d9b76a132">
-          <bounds x="828" y="132" width="163" height="55"/>
+          <bounds x="1020" y="36" width="163" height="55"/>
           <sourceConnection xsi:type="archimate:Connection" id="id-082ba53e80e64e899a2340dd0a930dc2" source="id-58242bf7235642a68284ab1e91bc5b00" target="id-26536ce719a849f89ae7ac009b8814e0" archimateRelationship="id-61ff011e679443ddabd0cc692e8d7206"/>
         </child>
         <child xsi:type="archimate:DiagramObject" id="id-d9663d301878425889f05193e0564aec" targetConnections="id-42002d4cc6ae40be81f56fe62b29160d" archimateElement="id-554dbe0885f446308806e9296546de62">
@@ -794,6 +810,9 @@ PandocFiltersWritter знает, сколько должно быть фильт
         </child>
         <child xsi:type="archimate:DiagramObject" id="id-67d5d5906418418ca7afe0237226e6ac" targetConnections="id-780671b1224f4ff9a940c209e8d2f7c0" archimateElement="id-ac012b761443443e86a7a5eb84552a7c">
           <bounds x="444" y="36" width="163" height="55"/>
+        </child>
+        <child xsi:type="archimate:DiagramObject" id="id-c3147d2ea8d6485cb42c7ecc63460cb5" targetConnections="id-3c81ecd5848c4ac29b136ef4b6221330" archimateElement="id-2abcf7d0ae1848eebad204eae20ceb43">
+          <bounds x="828" y="132" width="163" height="55"/>
         </child>
       </child>
       <child xsi:type="archimate:DiagramObject" id="id-0defba7b2f044e788bcb48a062f07f8f" targetConnections="id-7e72d643e1c84737af79b9d41f730457 id-26b3d821d1a44ab1b25566f2703098f7 id-e2ec8ffe1380407f89976cc748bb1200 id-603055917db8482a86befe736a70aa22" textAlignment="1" archimateElement="id-e6466000a7fb47df99b4d226325159f5">
@@ -864,15 +883,15 @@ PandocFiltersWritter знает, сколько должно быть фильт
         </sourceConnection>
       </child>
       <child xsi:type="archimate:DiagramObject" id="id-3e6dc79c14b040e3a83ac774f301689a" targetConnections="id-9087de3ddd974c698a4a5c79f27b8494" archimateElement="id-c0420504923347ae97134232d88ec814">
-        <bounds x="1836" y="264" width="120" height="55"/>
+        <bounds x="1632" y="132" width="120" height="55"/>
       </child>
       <child xsi:type="archimate:DiagramObject" id="id-26536ce719a849f89ae7ac009b8814e0" targetConnections="id-082ba53e80e64e899a2340dd0a930dc2" archimateElement="id-20d5721c6ba0473f851cf31b95766bf1">
-        <bounds x="1836" y="360" width="120" height="55"/>
+        <bounds x="1836" y="264" width="120" height="55"/>
       </child>
       <child xsi:type="archimate:DiagramObject" id="id-1a82f82c412f4e149d37386b8a7fe106" targetConnections="id-ac968160a95d47ceb0c3c5315e3559ce" archimateElement="id-c908379389da4ffa926a32a810d10f17">
         <bounds x="1189" y="127" width="120" height="55"/>
         <sourceConnection xsi:type="archimate:Connection" id="id-0432b9b082154c67a04e43d2e890a401" source="id-1a82f82c412f4e149d37386b8a7fe106" target="id-3d20d840a8bb47ef8b73532a52bf120d" archimateRelationship="id-202c7a2b71ed47a4bfd2d3a49624a642">
-          <bendpoint startX="-85" startY="2" endX="66" endY="-181"/>
+          <bendpoint startX="-97" startY="14" endX="-30" endY="-169"/>
         </sourceConnection>
       </child>
       <child xsi:type="archimate:DiagramObject" id="id-46b857e16f1f48319820789eccd4dd08" targetConnections="id-11d0f8791fbe48ce924723afd0f8a424" archimateElement="id-4ff4b3a9b3644c16bb02e08e05c92846">
@@ -960,12 +979,21 @@ PandocFiltersWritter знает, сколько должно быть фильт
       <documentation>Запуск утилиты</documentation>
     </element>
     <element xsi:type="archimate:ArchimateDiagramModel" name="Technology" id="id-1077ee34a9d64ffdafa090fc015b52c9">
+      <child xsi:type="archimate:DiagramObject" id="id-6f7e6676c36a42ee8a74faeb52873c00" targetConnections="id-765f5f674123455ca283fdfe3db633e6" archimateElement="id-920c5b8f20064f8ba82025b30e422efa">
+        <bounds x="456" y="672" width="181" height="55"/>
+        <sourceConnection xsi:type="archimate:Connection" id="id-cfb6f6219415492aa59ff6c6745b5cad" source="id-6f7e6676c36a42ee8a74faeb52873c00" target="id-61b3ccfed142466b87f92e1e1984995f" archimateRelationship="id-37e8977388314740b53386c343dbbe3a"/>
+      </child>
+      <child xsi:type="archimate:DiagramObject" id="id-a44532cb4e694aa4baf4d39b154548b9" targetConnections="id-fc6a562413b74aba927c3d653e56a3c1" archimateElement="id-3541fa4b89744c64a0dde316101b4ffd">
+        <bounds x="685" y="672" width="181" height="55"/>
+        <sourceConnection xsi:type="archimate:Connection" id="id-0fbe2452411a42b4ac5d050515108048" source="id-a44532cb4e694aa4baf4d39b154548b9" target="id-5b93e38a438e41e3bb696dbb903ce0c9" archimateRelationship="id-54db4adc839b4805945d941cb062cbcb"/>
+      </child>
       <child xsi:type="archimate:DiagramObject" id="id-8e4cc4b5656f4daaa898edee56ff52fa" archimateElement="id-3a189391df7440ff87dc78831aabf9a1">
         <bounds x="37" y="302" width="181" height="81"/>
         <sourceConnection xsi:type="archimate:Connection" id="id-879625c996fa4e1882569dc4afbf9a58" source="id-8e4cc4b5656f4daaa898edee56ff52fa" target="id-cacf09ac62cb418298395d006218e8ba" archimateRelationship="id-5cbcb12240c949999350607456436a16"/>
         <sourceConnection xsi:type="archimate:Connection" id="id-b9554ea6825f43a193751236f3706ed1" source="id-8e4cc4b5656f4daaa898edee56ff52fa" target="id-d173780032b441b89ab8761c2cfce348" archimateRelationship="id-85b057a2cf4042c8add3275105c2edc6"/>
+        <sourceConnection xsi:type="archimate:Connection" id="id-d4901497c0eb4860bbcb4107b70f5f4f" source="id-8e4cc4b5656f4daaa898edee56ff52fa" target="id-7ba1d2a1352e4ac68b99046596eb0f42" archimateRelationship="id-dcfaf151efe94d8eba5bb1d4eb8d0807"/>
       </child>
-      <child xsi:type="archimate:DiagramObject" id="id-7ba1d2a1352e4ac68b99046596eb0f42" archimateElement="id-51c6d73a2ca74cd0b7f9b548911d36fa">
+      <child xsi:type="archimate:DiagramObject" id="id-7ba1d2a1352e4ac68b99046596eb0f42" targetConnections="id-d4901497c0eb4860bbcb4107b70f5f4f" archimateElement="id-51c6d73a2ca74cd0b7f9b548911d36fa">
         <bounds x="253" y="302" width="181" height="81"/>
         <sourceConnection xsi:type="archimate:Connection" id="id-524091431dce46bc83d63485e1fc67e9" source="id-7ba1d2a1352e4ac68b99046596eb0f42" target="id-d173780032b441b89ab8761c2cfce348" archimateRelationship="id-94923042f40443a4b522a10c8e0a62ae"/>
         <sourceConnection xsi:type="archimate:Connection" id="id-a67859b2ebc944c79f18e1c5bfec0a06" source="id-7ba1d2a1352e4ac68b99046596eb0f42" target="id-cacf09ac62cb418298395d006218e8ba" archimateRelationship="id-ea96a1af109a4e94aaa013528cb45d8d"/>
@@ -1025,29 +1053,21 @@ PandocFiltersWritter знает, сколько должно быть фильт
         <bounds x="36" y="432" width="830" height="81"/>
         <sourceConnection xsi:type="archimate:Connection" id="id-47a63e5e5f18407eaf2e41030ba1ffa6" source="id-d173780032b441b89ab8761c2cfce348" target="id-2b973f4500474a24b241a78262064ed5" archimateRelationship="id-9526ef841ea7427da2d7b33bf294c532"/>
       </child>
-      <child xsi:type="archimate:DiagramObject" id="id-5b93e38a438e41e3bb696dbb903ce0c9" targetConnections="id-0fbe2452411a42b4ac5d050515108048" archimateElement="id-ddefeabdb8414114bf8f09deb76568ce">
+      <child xsi:type="archimate:DiagramObject" id="id-61b3ccfed142466b87f92e1e1984995f" targetConnections="id-cfb6f6219415492aa59ff6c6745b5cad" archimateElement="id-a18e79ac257f4c85b800689e60142c9d">
         <bounds x="456" y="768" width="181" height="55"/>
       </child>
-      <child xsi:type="archimate:DiagramObject" id="id-61b3ccfed142466b87f92e1e1984995f" targetConnections="id-cfb6f6219415492aa59ff6c6745b5cad" archimateElement="id-a18e79ac257f4c85b800689e60142c9d">
+      <child xsi:type="archimate:DiagramObject" id="id-5b93e38a438e41e3bb696dbb903ce0c9" targetConnections="id-0fbe2452411a42b4ac5d050515108048" archimateElement="id-ddefeabdb8414114bf8f09deb76568ce">
         <bounds x="685" y="768" width="181" height="55"/>
       </child>
       <child xsi:type="archimate:DiagramObject" id="id-7cfc8a3feae94e2e9fde26c1d59ae991" archimateElement="id-48ecc1ec9eec44a2a3e283f54d5ecb1e">
         <bounds x="456" y="564" width="181" height="55"/>
         <sourceConnection xsi:type="archimate:Connection" id="id-e9b9d39808314850817662174472a772" source="id-7cfc8a3feae94e2e9fde26c1d59ae991" target="id-d173780032b441b89ab8761c2cfce348" archimateRelationship="id-8f8b41f9a385457fac64de715d4fbfee"/>
-        <sourceConnection xsi:type="archimate:Connection" id="id-fc6a562413b74aba927c3d653e56a3c1" source="id-7cfc8a3feae94e2e9fde26c1d59ae991" target="id-a44532cb4e694aa4baf4d39b154548b9" archimateRelationship="id-d3689a0e7a374387b2d2d48501bb2ae5"/>
+        <sourceConnection xsi:type="archimate:Connection" id="id-765f5f674123455ca283fdfe3db633e6" source="id-7cfc8a3feae94e2e9fde26c1d59ae991" target="id-6f7e6676c36a42ee8a74faeb52873c00" archimateRelationship="id-017bdc7567ed4cc8bb0aaba7df103993"/>
       </child>
       <child xsi:type="archimate:DiagramObject" id="id-0d4e3ff8d5ed41c1b6c3f6dbf3cf3e48" archimateElement="id-9ba38866a2ea4aef92670441046d2f22">
         <bounds x="685" y="564" width="181" height="55"/>
         <sourceConnection xsi:type="archimate:Connection" id="id-60775dc853524e97a3030a3dcf5d62a0" source="id-0d4e3ff8d5ed41c1b6c3f6dbf3cf3e48" target="id-d173780032b441b89ab8761c2cfce348" archimateRelationship="id-30e387b7e5894328948e0e40815a78e4"/>
-        <sourceConnection xsi:type="archimate:Connection" id="id-765f5f674123455ca283fdfe3db633e6" source="id-0d4e3ff8d5ed41c1b6c3f6dbf3cf3e48" target="id-6f7e6676c36a42ee8a74faeb52873c00" archimateRelationship="id-017bdc7567ed4cc8bb0aaba7df103993"/>
-      </child>
-      <child xsi:type="archimate:DiagramObject" id="id-6f7e6676c36a42ee8a74faeb52873c00" targetConnections="id-765f5f674123455ca283fdfe3db633e6" archimateElement="id-920c5b8f20064f8ba82025b30e422efa">
-        <bounds x="685" y="672" width="181" height="55"/>
-        <sourceConnection xsi:type="archimate:Connection" id="id-cfb6f6219415492aa59ff6c6745b5cad" source="id-6f7e6676c36a42ee8a74faeb52873c00" target="id-61b3ccfed142466b87f92e1e1984995f" archimateRelationship="id-37e8977388314740b53386c343dbbe3a"/>
-      </child>
-      <child xsi:type="archimate:DiagramObject" id="id-a44532cb4e694aa4baf4d39b154548b9" targetConnections="id-fc6a562413b74aba927c3d653e56a3c1" archimateElement="id-3541fa4b89744c64a0dde316101b4ffd">
-        <bounds x="456" y="672" width="181" height="55"/>
-        <sourceConnection xsi:type="archimate:Connection" id="id-0fbe2452411a42b4ac5d050515108048" source="id-a44532cb4e694aa4baf4d39b154548b9" target="id-5b93e38a438e41e3bb696dbb903ce0c9" archimateRelationship="id-54db4adc839b4805945d941cb062cbcb"/>
+        <sourceConnection xsi:type="archimate:Connection" id="id-fc6a562413b74aba927c3d653e56a3c1" source="id-0d4e3ff8d5ed41c1b6c3f6dbf3cf3e48" target="id-a44532cb4e694aa4baf4d39b154548b9" archimateRelationship="id-d3689a0e7a374387b2d2d48501bb2ae5"/>
       </child>
       <child xsi:type="archimate:DiagramObject" id="id-8f74a7fdc9864317be6ae8394d8eeec1" targetConnections="id-41d897a46d294aa99b729259914d0df5" archimateElement="id-d3de0c7198564db68db35620e869deaa">
         <bounds x="901" y="564" width="181" height="55"/>
@@ -1067,9 +1087,9 @@ PandocFiltersWritter знает, сколько должно быть фильт
       </child>
       <child xsi:type="archimate:DiagramObject" id="id-eeff807b89da422880b412ceeb0110b3" targetConnections="id-7524fe2a8e0c4f18aa5e5956e025da19" archimateElement="id-fbf259da0cd04c4a913b90525445f4d4">
         <bounds x="253" y="669" width="181" height="55"/>
-        <sourceConnection xsi:type="archimate:Connection" id="id-7c8e42b636434152a2973a7eac5b5cac" source="id-eeff807b89da422880b412ceeb0110b3" target="id-d75c0039f0534c3790b42c534ada3824" archimateRelationship="id-f870f20d15764827bb471a3ea6da5994"/>
+        <sourceConnection xsi:type="archimate:Connection" id="id-d7835ad13bcd4f8aba788aead7866c13" source="id-eeff807b89da422880b412ceeb0110b3" target="id-52ad228ec5a646a89052812e0506fe0f" archimateRelationship="id-97230d746a334b41b454328392bfc16c"/>
       </child>
-      <child xsi:type="archimate:DiagramObject" id="id-d75c0039f0534c3790b42c534ada3824" targetConnections="id-7c8e42b636434152a2973a7eac5b5cac" archimateElement="id-ac012b761443443e86a7a5eb84552a7c">
+      <child xsi:type="archimate:DiagramObject" id="id-52ad228ec5a646a89052812e0506fe0f" targetConnections="id-d7835ad13bcd4f8aba788aead7866c13" textAlignment="1" archimateElement="id-fa99c4c7a6444a1da2948deaa61fc6f3">
         <bounds x="253" y="768" width="181" height="55"/>
       </child>
     </element>
@@ -1086,8 +1106,12 @@ PandocFiltersWritter знает, сколько должно быть фильт
         <sourceConnection xsi:type="archimate:Connection" id="id-fc93547b075d43e89e1d6bd61b2d0a36" source="id-aebcb532e2ce457f95a4f7c96a0950f2" target="id-ba743704cef844b4a6eacabaeb3e9688" archimateRelationship="id-8694b17880b44c93a34375ceefbcb4a2"/>
       </child>
       <child xsi:type="archimate:DiagramObject" id="id-fe44ed1782de4582b21c563f44b949dc" targetConnections="id-f33cc5dd1b714fea9155b15d876ab81e" archimateElement="id-2cc75d935fe644f7b29c3343c7d9adbf">
-        <bounds x="938" y="228" width="143" height="81"/>
+        <bounds x="864" y="228" width="217" height="81"/>
         <sourceConnection xsi:type="archimate:Connection" id="id-95718bac0e75439a975a26fe1f74dab1" source="id-fe44ed1782de4582b21c563f44b949dc" target="id-2582f0b236c1427ea285ad8665fe1d99" archimateRelationship="id-86c42b94c883440f8eafe44875796391"/>
+        <sourceConnection xsi:type="archimate:Connection" id="id-ac5f7dbc4326412b8362ab279e9d0e15" source="id-fe44ed1782de4582b21c563f44b949dc" target="id-251d0901985848cbafca4243fc39b3a0" archimateRelationship="id-a3a999208fa74b1398dbda821515e9fe"/>
+        <child xsi:type="archimate:DiagramObject" id="id-2582f0b236c1427ea285ad8665fe1d99" targetConnections="id-95718bac0e75439a975a26fe1f74dab1" archimateElement="id-faf97e4aa7184f6a8091273a206225f1">
+          <bounds x="36" y="24" width="143" height="49"/>
+        </child>
       </child>
       <child xsi:type="archimate:DiagramObject" id="id-007604c44ab44da59531d65598388053" targetConnections="id-d26091791fe34d629f37c97af9939140" archimateElement="id-38908d7e99dd4f5fb353e77d3ac3ec98">
         <bounds x="264" y="228" width="143" height="81"/>
@@ -1097,18 +1121,15 @@ PandocFiltersWritter знает, сколько должно быть фильт
         <bounds x="264" y="372" width="143" height="55"/>
       </child>
       <child xsi:type="archimate:DiagramObject" id="id-e91c3ffcc933400e978263cba160d6da" targetConnections="id-09d209f88d0643aaa236352395c0c550" archimateElement="id-f8131f56cf9b4e519bb3bd7471432af2">
-        <bounds x="732" y="228" width="143" height="81"/>
+        <bounds x="660" y="228" width="143" height="81"/>
         <sourceConnection xsi:type="archimate:Connection" id="id-65d50d43881348b8bdde88fabe147219" source="id-e91c3ffcc933400e978263cba160d6da" target="id-2b158bb9899c42a9bddf9fb74b854543" archimateRelationship="id-0dc37f8cde374626a9d3e9275be087ac"/>
       </child>
       <child xsi:type="archimate:DiagramObject" id="id-50a046124965473fae48462656234c3b" targetConnections="id-a7c81bc431934ea98ab002a98a3dbfd8" archimateElement="id-c5b4500ed7b345babc2c931631784be4">
-        <bounds x="732" y="480" width="143" height="55"/>
+        <bounds x="660" y="480" width="143" height="55"/>
       </child>
       <child xsi:type="archimate:DiagramObject" id="id-2b158bb9899c42a9bddf9fb74b854543" targetConnections="id-65d50d43881348b8bdde88fabe147219" archimateElement="id-7de3d5166e4849e78c7f5969a315150c">
-        <bounds x="732" y="372" width="143" height="55"/>
+        <bounds x="660" y="372" width="143" height="55"/>
         <sourceConnection xsi:type="archimate:Connection" id="id-a7c81bc431934ea98ab002a98a3dbfd8" source="id-2b158bb9899c42a9bddf9fb74b854543" target="id-50a046124965473fae48462656234c3b" archimateRelationship="id-eaf2586987d84063a0086bc90b68bfe2"/>
-      </child>
-      <child xsi:type="archimate:DiagramObject" id="id-2582f0b236c1427ea285ad8665fe1d99" targetConnections="id-95718bac0e75439a975a26fe1f74dab1" archimateElement="id-faf97e4aa7184f6a8091273a206225f1">
-        <bounds x="938" y="375" width="143" height="49"/>
       </child>
       <child xsi:type="archimate:DiagramObject" id="id-ba743704cef844b4a6eacabaeb3e9688" targetConnections="id-fc93547b075d43e89e1d6bd61b2d0a36" archimateElement="id-955cf406a0904cdba5088724f8152a4c">
         <bounds x="468" y="228" width="143" height="81"/>
@@ -1116,6 +1137,13 @@ PandocFiltersWritter знает, сколько должно быть фильт
       </child>
       <child xsi:type="archimate:DiagramObject" id="id-f60a3d0847fc443da593276e1879cc3b" targetConnections="id-d441809fdf8a4183be4ef3369aa737e5" archimateElement="id-c0420504923347ae97134232d88ec814">
         <bounds x="468" y="372" width="143" height="55"/>
+      </child>
+      <child xsi:type="archimate:DiagramObject" id="id-251d0901985848cbafca4243fc39b3a0" targetConnections="id-ac5f7dbc4326412b8362ab279e9d0e15" archimateElement="id-65906de318be4d55b2d046336e5c74fd">
+        <bounds x="864" y="360" width="217" height="55"/>
+        <sourceConnection xsi:type="archimate:Connection" id="id-20ca2092d2d34cf086cf7ad160a7767c" source="id-251d0901985848cbafca4243fc39b3a0" target="id-c3ff641947d14b5583718b48567cafeb" archimateRelationship="id-961acac1c98a4a4398dfce51e7fca4c1"/>
+      </child>
+      <child xsi:type="archimate:DiagramObject" id="id-c3ff641947d14b5583718b48567cafeb" targetConnections="id-20ca2092d2d34cf086cf7ad160a7767c" archimateElement="id-2abcf7d0ae1848eebad204eae20ceb43">
+        <bounds x="864" y="480" width="217" height="55"/>
       </child>
     </element>
   </folder>
