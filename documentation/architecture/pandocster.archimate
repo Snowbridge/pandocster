@@ -14,29 +14,35 @@
 Параметры argv не самостоятельны, для каждого параметра, влияющего на функционирование, есть прообраз в конфиге.&#xD;
 &#xD;
 ConfigStore читает (или генерит дефолтный) YAML-конфиг и объединяет его с уже разобранными параметрами запуска, которые передаёт Bootstrap;&#xD;
-ConfigStore сам argv не разбирает;</documentation>
+ConfigStore сам argv не разбирает;&#xD;
+ADR-26122602, ADR-26122603</documentation>
         </element>
         <element xsi:type="archimate:ApplicationService" name="Чтение и запись YAML-конфига" id="id-c6717b83de4e48059a378cce46631388">
           <documentation>- чтение конфига из файла или генерация конфига полностью из built-in дефолтов, когда в функцию чтения не передано путь-имя файла&#xD;
-- запись конфиг в файл</documentation>
+- запись конфиг в файл&#xD;
+ADR-26122603</documentation>
         </element>
         <element xsi:type="archimate:ApplicationService" name="Объединение argv и конфига" id="id-4ff4b3a9b3644c16bb02e08e05c92846">
-          <documentation>Только ConfigStore объединяет уже разобранные параметры запуска с конфигом.</documentation>
+          <documentation>Только ConfigStore объединяет уже разобранные параметры запуска с конфигом.&#xD;
+ADR-26122602, ADR-26122603</documentation>
         </element>
         <element xsi:type="archimate:ApplicationService" name="Доступ к параметрам функционирования приложения" id="id-c908379389da4ffa926a32a810d10f17">
           <documentation>Объединённые по правилам значения параметров конфига и argv</documentation>
         </element>
         <element xsi:type="archimate:DataObject" name="yaml-конфиг" id="id-c0420504923347ae97134232d88ec814">
-          <documentation>Локальный или пользовательский конфиг</documentation>
+          <documentation>Локальный или пользовательский конфиг&#xD;
+ADR-26122603</documentation>
         </element>
       </folder>
       <element xsi:type="archimate:ApplicationComponent" name="ConsoleUI" id="id-be75bc7d4c194099b46e33028741e0e0">
         <documentation>Единственная обёртка для работы с терминалом. Так же реализует консольный UI: вопросы, выбор элемента, прогресс бар и т.п.&#xD;
-Публичный API: вывод на консоль, ввод с консоли, интерактив и прогресс.</documentation>
+Публичный API: вывод на консоль, ввод с консоли, интерактив и прогресс.&#xD;
+ADR-26122604</documentation>
       </element>
       <element xsi:type="archimate:ApplicationComponent" name="Logger" id="id-259602a708924252aec223e65f5d81a8">
         <documentation>Единый и отдельный платформенный механизм журнала выполнения на один запуск процесса: **NDJSON** в файл во временном каталоге ОС; при `-V` / `--verbose` те же события дополнительно в **TSV** на **stderr**&#xD;
-Все компоненты ведут журнал только через Logger API</documentation>
+Все компоненты ведут журнал только через Logger API&#xD;
+ADR-26122605</documentation>
       </element>
       <element xsi:type="archimate:ApplicationComponent" name="CliRunner" id="id-662fd92ada0146ba84c0f19a0ab0d431">
         <documentation>На вход получает командную строку для запуска.&#xD;
@@ -135,16 +141,21 @@ ConfigStore сам argv не разбирает;</documentation>
 - инициализирует журнал выполнения;&#xD;
 - собирает дерево команд из регистраций пакетов;&#xD;
 - разбирает argv и передаёт разобранные параметры в ConfigStore;&#xD;
-- вызывает пакет выбранной команды.</documentation>
+- вызывает пакет выбранной команды.&#xD;
+ADR-26122602</documentation>
       </element>
       <element xsi:type="archimate:ApplicationProcess" name="Запуск и выполнение" id="id-1065e551914a4b0481bffa133a144778"/>
       <element xsi:type="archimate:ApplicationFunction" name="Парсинг argv и вычисление пути эффективного конфига" id="id-fefc787a90744acc8a0ae28965d678a4">
-        <documentation>Bootstrap разбирает argv, вычисляет путь эффективного конфига и передаёт разобранные значения в ConfigStore.</documentation>
+        <documentation>Bootstrap разбирает argv, вычисляет путь эффективного конфига и передаёт разобранные значения в ConfigStore.&#xD;
+ADR-26122602</documentation>
       </element>
       <element xsi:type="archimate:ApplicationFunction" name="Чтение эффективного конфига" id="id-d8f3a58b458845308d4d3d9cffe4f9a1"/>
-      <element xsi:type="archimate:ApplicationFunction" name="Объединение конфига с параметрами запуска" id="id-96671b7941af44af9ba2dba1f198e346"/>
+      <element xsi:type="archimate:ApplicationFunction" name="Объединение конфига с параметрами запуска" id="id-96671b7941af44af9ba2dba1f198e346">
+        <documentation>ADR-26122603</documentation>
+      </element>
       <element xsi:type="archimate:ApplicationFunction" name="Конфигурация логгера" id="id-96803fc7428746d59403e97e80855086">
-        <documentation>С учётом --debug и --verbose</documentation>
+        <documentation>С учётом --debug и --verbose&#xD;
+ADR-26122605</documentation>
       </element>
       <element xsi:type="archimate:ApplicationFunction" name="Запуск потока выполенения команды" id="id-948dfc7262ed4a06b939104c2e6bb94a"/>
     </folder>
@@ -155,39 +166,47 @@ ConfigStore сам argv не разбирает;</documentation>
             <documentation>Параллельный обработчик.&#xD;
 - Собирает все перекрёстные ссылки в файле (ссылки на файлы из каталога сборки).&#xD;
 - Преобразовывает в refstyle и заменяет ссылкну на refstyle в тексте.&#xD;
-- Возвращает массив найденных ссылок для последующего формирования 999-reflinks.md</documentation>
+- Возвращает массив найденных ссылок для последующего формирования 999-reflinks.md&#xD;
+ADR-26122901</documentation>
           </element>
           <element xsi:type="archimate:ApplicationComponent" name="VariablesReplacer" id="id-1948720755454ab89aeb0fc7f8f05a41" profiles="id-cb990878f7744c7f8461a2056cc8d931">
             <documentation>Параллельный обработчик.&#xD;
-Заменяет переменные в тексте на значения этих переменных.</documentation>
+Заменяет переменные в тексте на значения этих переменных.&#xD;
+ADR-26122901</documentation>
           </element>
           <element xsi:type="archimate:ApplicationComponent" name="NumeratorGenerator" id="id-de5883c929984695bc2369d377e0761a" profiles="id-f55ac10961d144a78b1b516347112f52">
             <documentation>Последовательный обработчик.&#xD;
 Обходит все маркеры {{#:name:id}} и {{##:name:id}} и генерирует последовательно значения.&#xD;
-Возвращает мапу со значениями именованных номеров.</documentation>
+Возвращает мапу со значениями именованных номеров.&#xD;
+ADR-26120407, ADR-26122901</documentation>
           </element>
           <element xsi:type="archimate:ApplicationComponent" name="NumeratorNamedValuesReplacer" id="id-06fb9fd8e447445189c7cda9be5a6945" profiles="id-cb990878f7744c7f8461a2056cc8d931">
             <documentation>Параллельный обработчик.&#xD;
-Получает полню мапу именованных значений, заменяет в тексте найденные намеркеры на значения.</documentation>
+Получает полню мапу именованных значений, заменяет в тексте найденные намеркеры на значения.&#xD;
+ADR-26120407, ADR-26122901</documentation>
           </element>
           <element xsi:type="archimate:ApplicationComponent" name="MermaidDiargramsGenerator" id="id-a18e79ac257f4c85b800689e60142c9d" profiles="id-cb990878f7744c7f8461a2056cc8d931">
             <documentation>Параллельный обработчик.&#xD;
 Обертка над https://github.com/zkrebbekx/go-mermaid&#xD;
-Вырезает исходники Mermaid-диаграмм, генерирует изображения в assets/ и заменяет исходник в тексте ссыкой на изображение.</documentation>
+Вырезает исходники Mermaid-диаграмм, генерирует изображения в assets/ и заменяет исходник в тексте ссыкой на изображение.&#xD;
+ADR-26122901</documentation>
           </element>
           <element xsi:type="archimate:ApplicationComponent" name="GraphvizDiagramsGenerator" id="id-ddefeabdb8414114bf8f09deb76568ce" profiles="id-cb990878f7744c7f8461a2056cc8d931">
             <documentation>Параллельный обработчик.&#xD;
 Обертка над https://github.com/zkrebbekx/dot2svg&#xD;
-Вырезает исходники Graphviz-диаграмм, генерирует изображения в assets/ и заменяет исходник в тексте ссыкой на изображение.</documentation>
+Вырезает исходники Graphviz-диаграмм, генерирует изображения в assets/ и заменяет исходник в тексте ссыкой на изображение.&#xD;
+ADR-26122901</documentation>
           </element>
           <element xsi:type="archimate:ApplicationComponent" name="FencedCodeBlockCLIDiagramGenerator" id="id-c5b4500ed7b345babc2c931631784be4" profiles="id-cb990878f7744c7f8461a2056cc8d931">
             <documentation>Параллельный обработчик.&#xD;
 В конфиге можно настроить CLI для конвертирования в SVG диаграмм из исходников внутри огражденных блоков кода.&#xD;
 Имеет приоритет над встроенными генераторами. То есть, если в конфиге для mermaid задан CLI-генератор, то встроенный MermaidDiargramsGenerator не вызывается.&#xD;
-Работает так же, как встроенные: вырезает fenced code block, передает его генератору, полученный SVG кладет в assets и заменяет контент ссылкой на assets.</documentation>
+Работает так же, как встроенные: вырезает fenced code block, передает его генератору, полученный SVG кладет в assets и заменяет контент ссылкой на assets.&#xD;
+ADR-26122901</documentation>
           </element>
           <element xsi:type="archimate:ApplicationComponent" name="HeaderOffsetGenerator" id="id-38b99fd4dfab4de4b98420afa8e07267" profiles="id-f55ac10961d144a78b1b516347112f52">
-            <documentation>Устанавливает в начало каждого файла &lt;!-- @header-offset: N --> соответствующий уровню этого файла в дереве исходников</documentation>
+            <documentation>Устанавливает в начало каждого файла &lt;!-- @header-offset: N --> соответствующий уровню этого файла в дереве исходников&#xD;
+ADR-26120405</documentation>
           </element>
         </folder>
         <element xsi:type="archimate:ApplicationComponent" name="PreparationPipelineExecutor" id="id-ac012b761443443e86a7a5eb84552a7c">
@@ -246,7 +265,8 @@ MarkdownWalker инкапсулирует знания о:&#xD;
         <documentation>Инкапсулирует все знания о дефолтных Lua-фильтрах, включённых в поставку pandocster.&#xD;
 &#xD;
 PandocFiltersWritter знает, сколько должно быть фильтров, какого они должны быть содержания, и в каком порядке должны быть записаны в pandocster.yaml&#xD;
-НА выходе из PandocFiltersWritter: файлы в файловой системе и массив путей к этим файлам; порядок в массиве имеет значение: записать в pandocster.yaml файлы надо именно в этом порядке.</documentation>
+НА выходе из PandocFiltersWritter: файлы в файловой системе и массив путей к этим файлам; порядок в массиве имеет значение: записать в pandocster.yaml файлы надо именно в этом порядке.&#xD;
+ADR-26120405</documentation>
       </element>
       <element xsi:type="archimate:ApplicationComponent" name="CommanLineBuilder" id="id-554dbe0885f446308806e9296546de62">
         <documentation>Умеет на основании данных ConfigStore собирать правильно командную строку для запуска:&#xD;
@@ -260,11 +280,13 @@ PandocFiltersWritter знает, сколько должно быть фильт
 &#xD;
 Основные фичи pandocster - сборка цельного доукумента в соответствии со струкрой каталогов и работоспособность перкрестных ссылок между файлами - работают, благодаря lua-фильтрам, которые обрабатывают AST документов выходного формата.&#xD;
 Дефолтные фильтры записываются в файловую систему хоста командами `config create --user` и `init --with-default-filters` и эти фильтры включаются в pandocster.yaml, соответствующий команде.&#xD;
+ADR-26120405&#xD;
 </documentation>
       </element>
       <element xsi:type="archimate:ApplicationComponent" name="DocumentLayoutProcessor" id="id-2abcf7d0ae1848eebad204eae20ceb43">
         <documentation>Запускает собирает командную строку и запускает pandoc для вёрстки выходного документа.&#xD;
-Передаёт в pandoc все назначенные конфигом lua-фильтры</documentation>
+Передаёт в pandoc все назначенные конфигом lua-фильтры&#xD;
+ADR-26120405</documentation>
       </element>
     </folder>
     <element xsi:type="archimate:DataObject" name="Итоговый свёрстанный документ" id="id-0680c4fd362c480f8f1d629590419187">
@@ -272,35 +294,60 @@ PandocFiltersWritter знает, сколько должно быть фильт
     </element>
   </folder>
   <folder name="Technology &amp; Physical" id="id-c3518144b3194bb5b169a3739f1bd478" type="technology">
-    <element xsi:type="archimate:SystemSoftware" name="Cobra" id="id-3a189391df7440ff87dc78831aabf9a1"/>
-    <element xsi:type="archimate:SystemSoftware" name="pflag" id="id-51c6d73a2ca74cd0b7f9b548911d36fa"/>
-    <element xsi:type="archimate:SystemSoftware" name="pterm" id="id-27729c8007d0422eba73ca52abad41b8"/>
-    <element xsi:type="archimate:SystemSoftware" name="viper" id="id-4a74bea1acbc45d0bf08e76c132037a1"/>
-    <element xsi:type="archimate:SystemSoftware" name="log/slog" id="id-5d2dfa4831de41ba98980caf6a8b1dc0"/>
-    <element xsi:type="archimate:TechnologyService" name="Дерево команд, справка и автодополнение, парсинг флагов и опций" id="id-1f141ed5498f4f36ac33337514599feb">
-      <documentation>так же help, версия и completion</documentation>
+    <element xsi:type="archimate:SystemSoftware" name="Cobra" id="id-3a189391df7440ff87dc78831aabf9a1">
+      <documentation>ADR-26122602</documentation>
     </element>
-    <element xsi:type="archimate:TechnologyService" name="Интерактив в терминале и вывод на консоль" id="id-57661832c71e49eebd8dfe29ad62dace"/>
-    <element xsi:type="archimate:TechnologyService" name="Чтение и запись YAML, слияние конфига с дефолтами, флагами и опциями" id="id-d96285b4e2cc41fb871bf0b2666f512c"/>
-    <element xsi:type="archimate:TechnologyService" name="Запись структурированных событий в несколько приёмников" id="id-c5c7bd72a0344e1c8e2b254d7d74d120"/>
-    <element xsi:type="archimate:SystemSoftware" name="golang" id="id-ee17582add234a099451139a3db9aa09"/>
+    <element xsi:type="archimate:SystemSoftware" name="pflag" id="id-51c6d73a2ca74cd0b7f9b548911d36fa">
+      <documentation>ADR-26122602</documentation>
+    </element>
+    <element xsi:type="archimate:SystemSoftware" name="pterm" id="id-27729c8007d0422eba73ca52abad41b8">
+      <documentation>ADR-26122604</documentation>
+    </element>
+    <element xsi:type="archimate:SystemSoftware" name="viper" id="id-4a74bea1acbc45d0bf08e76c132037a1">
+      <documentation>ADR-26122603</documentation>
+    </element>
+    <element xsi:type="archimate:SystemSoftware" name="log/slog" id="id-5d2dfa4831de41ba98980caf6a8b1dc0">
+      <documentation>ADR-26122605</documentation>
+    </element>
+    <element xsi:type="archimate:TechnologyService" name="Дерево команд, справка и автодополнение, парсинг флагов и опций" id="id-1f141ed5498f4f36ac33337514599feb">
+      <documentation>так же help, версия и completion&#xD;
+ADR-26122602</documentation>
+    </element>
+    <element xsi:type="archimate:TechnologyService" name="Интерактив в терминале и вывод на консоль" id="id-57661832c71e49eebd8dfe29ad62dace">
+      <documentation>ADR-26122604</documentation>
+    </element>
+    <element xsi:type="archimate:TechnologyService" name="Чтение и запись YAML, слияние конфига с дефолтами, флагами и опциями" id="id-d96285b4e2cc41fb871bf0b2666f512c">
+      <documentation>ADR-26122603</documentation>
+    </element>
+    <element xsi:type="archimate:TechnologyService" name="Запись структурированных событий в несколько приёмников" id="id-c5c7bd72a0344e1c8e2b254d7d74d120">
+      <documentation>ADR-26122605</documentation>
+    </element>
+    <element xsi:type="archimate:SystemSoftware" name="golang" id="id-ee17582add234a099451139a3db9aa09">
+      <documentation>ADR-26122601</documentation>
+    </element>
     <element xsi:type="archimate:Artifact" name="pandocster" id="id-12710e8593944c589677c417c2b33c7d">
-      <documentation>Исполняемый бинарник</documentation>
+      <documentation>Исполняемый бинарник&#xD;
+ADR-26122601</documentation>
     </element>
     <element xsi:type="archimate:Node" name="Машина пользователя" id="id-12c523ecb0f741ba92b4118e67cc4cd6">
       <documentation>Машина, на которой выполняется pandocster</documentation>
     </element>
     <element xsi:type="archimate:SystemSoftware" name="pandoc" id="id-2cc75d935fe644f7b29c3343c7d9adbf"/>
-    <element xsi:type="archimate:SystemSoftware" name="LUA engine" id="id-faf97e4aa7184f6a8091273a206225f1"/>
+    <element xsi:type="archimate:SystemSoftware" name="LUA engine" id="id-faf97e4aa7184f6a8091273a206225f1">
+      <documentation>ADR-26120405</documentation>
+    </element>
     <element xsi:type="archimate:Artifact" name="LUA Filters" id="id-38908d7e99dd4f5fb353e77d3ac3ec98">
       <documentation>В поставку Pandocster включён набор дефолтных фильтров, однако пользователь может:&#xD;
 - модифицировать и отключать дефолтные&#xD;
 - добавить свои фильтры&#xD;
-- управлять порядком их применения фильтров</documentation>
+- управлять порядком их применения фильтров&#xD;
+ADR-26120405</documentation>
     </element>
     <element xsi:type="archimate:SystemSoftware" name="Внешние CLI-генераторы диаграмм" id="id-f8131f56cf9b4e519bb3bd7471432af2"/>
     <element xsi:type="archimate:TechnologyService" name="Генерация диаграмм" id="id-7de3d5166e4849e78c7f5969a315150c"/>
-    <element xsi:type="archimate:Artifact" name="pandocster.yaml" id="id-955cf406a0904cdba5088724f8152a4c"/>
+    <element xsi:type="archimate:Artifact" name="pandocster.yaml" id="id-955cf406a0904cdba5088724f8152a4c">
+      <documentation>ADR-26122603</documentation>
+    </element>
     <element xsi:type="archimate:SystemSoftware" name="zkrebbekx/go-mermaid" id="id-48ecc1ec9eec44a2a3e283f54d5ecb1e">
       <documentation>https://github.com/zkrebbekx/go-mermaid</documentation>
     </element>
@@ -309,12 +356,17 @@ PandocFiltersWritter знает, сколько должно быть фильт
     </element>
     <element xsi:type="archimate:TechnologyService" name="Генерация svg-диаграмм по разметке Mermaid" id="id-920c5b8f20064f8ba82025b30e422efa"/>
     <element xsi:type="archimate:TechnologyService" name="Генерация svg-диаграмм по разметке Graphviz" id="id-3541fa4b89744c64a0dde316101b4ffd"/>
-    <element xsi:type="archimate:SystemSoftware" name="os/exec" id="id-d3de0c7198564db68db35620e869deaa"/>
+    <element xsi:type="archimate:SystemSoftware" name="os/exec" id="id-d3de0c7198564db68db35620e869deaa">
+      <documentation>ADR-26122601</documentation>
+    </element>
     <element xsi:type="archimate:TechnologyService" name="Запуск процессов" id="id-e498da8b4695406a87bffdbaf5be6363"/>
     <element xsi:type="archimate:SystemSoftware" name="yuin/goldmark/2" id="id-ad57c63e5c9b4aa08f9f6796d11e4a92">
-      <documentation>https://github.com/yuin/goldmark</documentation>
+      <documentation>https://github.com/yuin/goldmark&#xD;
+ADR-26122901</documentation>
     </element>
-    <element xsi:type="archimate:TechnologyService" name="Парсер markdown" id="id-fbf259da0cd04c4a913b90525445f4d4"/>
+    <element xsi:type="archimate:TechnologyService" name="Парсер markdown" id="id-fbf259da0cd04c4a913b90525445f4d4">
+      <documentation>ADR-26122901</documentation>
+    </element>
     <element xsi:type="archimate:TechnologyService" name="Вёрстка выходного файла" id="id-65906de318be4d55b2d046336e5c74fd"/>
   </folder>
   <folder name="Motivation" id="id-ed49fdd6518d42898b19f83041b9a035" type="motivation"/>
@@ -326,7 +378,9 @@ PandocFiltersWritter знает, сколько должно быть фильт
     <element xsi:type="archimate:Grouping" name="Последовательно для каждого шага в отдельности выполнять, пока не закончатся файлы в MarkdownWalker" id="id-f4a2921d09c34d448c9d356ea34dcaa4">
       <documentation>Итерация выполняется до тех пор, пока в MarkdownWalker остаются не обработанные данным шагом файлы</documentation>
     </element>
-    <element xsi:type="archimate:Grouping" name="Обработчики шагов конвейера подготовки" id="id-fa99c4c7a6444a1da2948deaa61fc6f3"/>
+    <element xsi:type="archimate:Grouping" name="Обработчики шагов конвейера подготовки" id="id-fa99c4c7a6444a1da2948deaa61fc6f3">
+      <documentation>ADR-26120405, ADR-26120407, ADR-26122901</documentation>
+    </element>
   </folder>
   <folder name="Relations" id="id-533ee600395042cf8752b4e3f356833a" type="relations">
     <element xsi:type="archimate:CompositionRelationship" id="id-b5aec0534e184435a56f32a186562546" source="id-6d3addb1bdf0492ba17ab54e4931430e" target="id-e6466000a7fb47df99b4d226325159f5"/>
