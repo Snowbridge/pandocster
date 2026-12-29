@@ -12,6 +12,7 @@
 | [ADR-26122603][ADR-26122603] | YAML-конфиг и склейку параметров ведёт viper |
 | [ADR-26122604][ADR-26122604] | Консольный UI реализуют на pterm |
 | [ADR-26122605][ADR-26122605] | Журнал выполнения пишут на log/slog |
+| [ADR-26122901][ADR-26122901] | Markdown разбирают через goldmark v2 |
 
 <!-- LINKS -->
 [architecture-decision]: ../glossary/terms/architecture-decision.md
@@ -22,3 +23,4 @@
 [ADR-26122603]: ADR-26122603-viper-yaml-config.md
 [ADR-26122604]: ADR-26122604-pterm-console-ui.md
 [ADR-26122605]: ADR-26122605-slog-runtime-logging.md
+[ADR-26122901]: ADR-26122901-goldmark-markdown-parser.md
