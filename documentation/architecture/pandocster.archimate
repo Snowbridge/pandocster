@@ -6,31 +6,25 @@
     <folder name="Platform" id="id-43bbbb1a07d04e42b86b64966f5feafd">
       <folder name="ConfigStore" id="id-8cefa894f8d6426eb3ecbca6ff7091f0">
         <element xsi:type="archimate:ApplicationComponent" name="ConfigStore" id="id-e2059c3ea689470980d876d6d73949f7">
-          <documentation>In-memory хранилище параметров функционирования программы.&#xD;
-Параметры задаются в двух местах:&#xD;
-   - конфиг файл (локальный, пользовательский, дефолтный)&#xD;
-   - параметры argv&#xD;
+          <documentation>Единственное хранилище эффективных параметров запуска. Для каждого значения хранит источник.&#xD;
 &#xD;
-Параметры argv не самостоятельны, для каждого параметра, влияющего на функционирование, есть прообраз в конфиге.&#xD;
+Не выбирает файлы конфигурации и не разбирает argv. Склейка источников — его обязанность.&#xD;
 &#xD;
-ConfigStore читает (или генерит дефолтный) YAML-конфиг и объединяет его с уже разобранными параметрами запуска, которые передаёт Bootstrap;&#xD;
-ConfigStore сам argv не разбирает;&#xD;
-ADR-26122602, ADR-26122603</documentation>
+ADR-26122602, ADR-26122603, ADR-26123001</documentation>
         </element>
         <element xsi:type="archimate:ApplicationService" name="Чтение и запись YAML-конфига" id="id-c6717b83de4e48059a378cce46631388">
-          <documentation>- чтение конфига из файла или генерация конфига полностью из built-in дефолтов, когда в функцию чтения не передано путь-имя файла&#xD;
-- запись конфиг в файл&#xD;
+          <documentation>Чтение переданного YAML-файла. Встроенные дефолты — начальное содержимое хранилища, а не отдельный файл.&#xD;
 ADR-26122603</documentation>
         </element>
         <element xsi:type="archimate:ApplicationService" name="Объединение argv и конфига" id="id-4ff4b3a9b3644c16bb02e08e05c92846">
-          <documentation>Только ConfigStore объединяет уже разобранные параметры запуска с конфигом.&#xD;
+          <documentation>Склейка YAML-источников и разобранных флагов в одном хранилище. Снаружи ConfigStore склейку не выполняют.&#xD;
 ADR-26122602, ADR-26122603</documentation>
         </element>
         <element xsi:type="archimate:ApplicationService" name="Доступ к параметрам функционирования приложения" id="id-c908379389da4ffa926a32a810d10f17">
-          <documentation>Объединённые по правилам значения параметров конфига и argv</documentation>
+          <documentation>Эффективные значения параметров и источник каждого значения</documentation>
         </element>
         <element xsi:type="archimate:DataObject" name="yaml-конфиг" id="id-c0420504923347ae97134232d88ec814">
-          <documentation>Локальный или пользовательский конфиг&#xD;
+          <documentation>YAML-файл, который передают ConfigStore. Идентификатор источника назначает Bootstrap.&#xD;
 ADR-26122603</documentation>
         </element>
       </folder>
@@ -137,21 +131,22 @@ ADR-26122605</documentation>
       </element>
       <element xsi:type="archimate:ApplicationComponent" name="Bootstrap" id="id-403d670ecb384430b64cb6f67ad10e88">
         <documentation>Точка входа утилиты, в которую main передаёт argv.&#xD;
-Загрузчик:&#xD;
-- инициализирует журнал выполнения;&#xD;
-- собирает дерево команд из регистраций пакетов;&#xD;
-- разбирает argv и передаёт разобранные параметры в ConfigStore;&#xD;
-- вызывает пакет выбранной команды.&#xD;
+Открывает журнал, разбирает дерево команд и argv, определяет рабочий каталог. Находит YAML-файлы запуска и передаёт каждый файл в ConfigStore вместе с идентификатором источника. Передаёт разобранные флаги в ConfigStore и вызывает выбранную команду.&#xD;
+&#xD;
+Сам значения параметров не склеивает.&#xD;
 ADR-26122602</documentation>
       </element>
       <element xsi:type="archimate:ApplicationProcess" name="Запуск и выполнение" id="id-1065e551914a4b0481bffa133a144778"/>
-      <element xsi:type="archimate:ApplicationFunction" name="Парсинг argv и вычисление пути эффективного конфига" id="id-fefc787a90744acc8a0ae28965d678a4">
-        <documentation>Bootstrap разбирает argv, вычисляет путь эффективного конфига и передаёт разобранные значения в ConfigStore.&#xD;
+      <element xsi:type="archimate:ApplicationFunction" name="Парсинг argv, поиск конфигов, вызов ConfigStore для создания и склейки" id="id-fefc787a90744acc8a0ae28965d678a4">
+        <documentation>Разбор argv, определение рабочего каталога и поиск YAML-файлов запуска. Найденные файлы передаёт в ConfigStore.&#xD;
 ADR-26122602</documentation>
       </element>
-      <element xsi:type="archimate:ApplicationFunction" name="Чтение эффективного конфига" id="id-d8f3a58b458845308d4d3d9cffe4f9a1"/>
+      <element xsi:type="archimate:ApplicationFunction" name="Чтение yaml-конфигов, склейка значений, трасировка источника значений" id="id-d8f3a58b458845308d4d3d9cffe4f9a1">
+        <documentation>Вызов ConfigStore для чтения переданного YAML и склейки его значений. Выбор файла и идентификатор источника остаются у Bootstrap.</documentation>
+      </element>
       <element xsi:type="archimate:ApplicationFunction" name="Объединение конфига с параметрами запуска" id="id-96671b7941af44af9ba2dba1f198e346">
-        <documentation>ADR-26122603</documentation>
+        <documentation>Вызов ConfigStore для склейки разобранных флагов с уже собранными значениями.&#xD;
+ADR-26122603</documentation>
       </element>
       <element xsi:type="archimate:ApplicationFunction" name="Конфигурация логгера" id="id-96803fc7428746d59403e97e80855086">
         <documentation>С учётом --debug и --verbose&#xD;
@@ -384,10 +379,7 @@ ADR-26122901</documentation>
   </folder>
   <folder name="Relations" id="id-533ee600395042cf8752b4e3f356833a" type="relations">
     <element xsi:type="archimate:CompositionRelationship" id="id-b5aec0534e184435a56f32a186562546" source="id-6d3addb1bdf0492ba17ab54e4931430e" target="id-e6466000a7fb47df99b4d226325159f5"/>
-    <element xsi:type="archimate:ServingRelationship" id="id-88e1f3c079eb4f96b810b1933bfd72ca" source="id-c908379389da4ffa926a32a810d10f17" target="id-e6466000a7fb47df99b4d226325159f5">
-      <documentation>Инкапсулирует все детали того, откуда берутся значения параметров.&#xD;
-Является SSOT значений параметров для всех компонентов приложения.</documentation>
-    </element>
+    <element xsi:type="archimate:ServingRelationship" id="id-88e1f3c079eb4f96b810b1933bfd72ca" source="id-c908379389da4ffa926a32a810d10f17" target="id-e6466000a7fb47df99b4d226325159f5"/>
     <element xsi:type="archimate:AccessRelationship" id="id-0d0c1c45f0df4d049f9d19fe49fbde14" source="id-403d670ecb384430b64cb6f67ad10e88" target="id-8c679cbd8f644056829af07e6fcdb707" accessType="1"/>
     <element xsi:type="archimate:RealizationRelationship" id="id-987f1d49c7f344efae37411a67706429" source="id-403d670ecb384430b64cb6f67ad10e88" target="id-1065e551914a4b0481bffa133a144778"/>
     <element xsi:type="archimate:CompositionRelationship" id="id-4d49bcb5ecd54918bbd768f112fca573" source="id-1065e551914a4b0481bffa133a144778" target="id-fefc787a90744acc8a0ae28965d678a4"/>
