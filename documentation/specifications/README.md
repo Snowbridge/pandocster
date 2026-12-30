@@ -29,6 +29,7 @@
 | Запуск, общие флаги и коды возврата | [Bootstrap][bootstrap] |
 | Журнал выполнения | [Logger][logger] |
 | Чтение конфига и склейка параметров | [ConfigStore][configstore] |
+| Команда `config` | [Config][config] |
 
 <!-- LINKS -->
 
@@ -37,3 +38,4 @@
 [bootstrap]: bootstrap.md
 [logger]: platform/logger.md
 [configstore]: platform/configstore.md
+[config]: cli/config.md

@@ -14,6 +14,7 @@
 | [ADR-26122605][ADR-26122605] | Журнал выполнения пишут на log/slog |
 | [ADR-26122901][ADR-26122901] | Markdown разбирают через goldmark v2 |
 | [ADR-26122902][ADR-26122902] | Код Go раскладывают по компонентам модели |
+| [ADR-26122903][ADR-26122903] | CLI печатает консольный вывод на английском |
 
 <!-- LINKS -->
 [architecture-decision]: ../glossary/terms/architecture-decision.md
@@ -26,3 +27,4 @@
 [ADR-26122605]: ADR-26122605-slog-runtime-logging.md
 [ADR-26122901]: ADR-26122901-goldmark-markdown-parser.md
 [ADR-26122902]: ADR-26122902-go-package-layout.md
+[ADR-26122903]: ADR-26122903-english-cli-console.md

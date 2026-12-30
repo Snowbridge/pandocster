@@ -35,12 +35,15 @@ Bootstrap и больше ничего не делает.
 - пакет команды `init` называют `initcmd`;
 - `NumeratorGenerator` и `NumeratorNamedValuesReplacer` живут в одном
   пакете `numerator`, потому что делят словарь маркеров и общий код;
-- `PreparationPipelineExecutor` кладут в пакет `pipeline`.
+- `PreparationPipelineExecutor` кладут в пакет `pipeline`;
+- версию утилиты возвращает пакет `internal/version`: это не
+  компонент модели, пакет только отдаёт зашитую строку версии.
 
 Раскладка пакетов:
 
 ```text
 cmd/pandocster
+internal/version
 internal/bootstrap
 internal/platform/configstore
 internal/platform/consoleui
