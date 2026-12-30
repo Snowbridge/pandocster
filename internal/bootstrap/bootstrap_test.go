@@ -9,9 +9,10 @@ import (
 )
 
 func TestHelpVersionAndNoCommandSkipJournal(t *testing.T) {
+	isolateHome(t)
 	before := journalFiles(t)
 
-	for _, args := range [][]string{{"--help"}, {"-h"}, {"--version"}, {"-v"}, {}} {
+	for _, args := range [][]string{{"--help"}, {"-h"}, {"--version"}, {"-v"}, {}, {"config", "--help"}, {"config", "--version"}, {"config", "-v"}} {
 		var stdout bytes.Buffer
 		var stderr bytes.Buffer
 		if code := Run(args, &stdout, &stderr); code != 0 {
@@ -47,10 +48,8 @@ func TestUnknownFlagReturnsOne(t *testing.T) {
 	}
 }
 
-func TestConfigPrintsBuiltInDefaultsAndWritesJournal(t *testing.T) {
-	workspace := t.TempDir()
-	t.Setenv("HOME", t.TempDir())
-	t.Setenv("USERPROFILE", os.Getenv("HOME"))
+func TestConfigPrintsDefaultsAndWritesJournal(t *testing.T) {
+	workspace := isolateHome(t)
 	chdir(t, workspace)
 
 	before := journalFiles(t)
@@ -59,7 +58,10 @@ func TestConfigPrintsBuiltInDefaultsAndWritesJournal(t *testing.T) {
 	if code := Run([]string{"config"}, &stdout, &stderr); code != 0 {
 		t.Fatalf("Run() = %d, stderr = %q", code, stderr.String())
 	}
-	if stdout.String() != "built-in defaults\n" {
+	if !strings.Contains(stdout.String(), "chain:\ndefaults\nargv\n") {
+		t.Fatalf("stdout = %q", stdout.String())
+	}
+	if !strings.Contains(stdout.String(), "pandoc.bin = pandoc  (defaults)\n") {
 		t.Fatalf("stdout = %q", stdout.String())
 	}
 	after := journalFiles(t)
@@ -68,10 +70,119 @@ func TestConfigPrintsBuiltInDefaultsAndWritesJournal(t *testing.T) {
 	}
 }
 
-func TestConfigVerboseWritesStderr(t *testing.T) {
+func TestConfigMergesUserAndLocal(t *testing.T) {
 	workspace := t.TempDir()
-	t.Setenv("HOME", t.TempDir())
-	t.Setenv("USERPROFILE", os.Getenv("HOME"))
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home)
+	chdir(t, workspace)
+
+	temp := t.TempDir()
+	t.Setenv("TMP", temp)
+	t.Setenv("TEMP", temp)
+	t.Setenv("TMPDIR", temp)
+	userDir := filepath.Join(home, ".config", "pandocster")
+	if err := os.MkdirAll(userDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	writeFile(t, filepath.Join(userDir, "pandocster.yaml"), "pandocster:\n  pandoc:\n    bin: user-pandoc\n    metadata:\n      title: User\n")
+	writeFile(t, filepath.Join(workspace, "pandocster.yaml"), "pandocster:\n  pandoc:\n    metadata:\n      author: Local\n")
+
+	var stdout bytes.Buffer
+	var stderr bytes.Buffer
+	if code := Run([]string{"config"}, &stdout, &stderr); code != 0 {
+		t.Fatalf("Run() = %d, stderr = %q", code, stderr.String())
+	}
+	output := stdout.String()
+	if !strings.Contains(output, "user  "+filepath.Join(userDir, "pandocster.yaml")+"\n") {
+		t.Fatalf("stdout = %q", output)
+	}
+	if !strings.Contains(output, "local  "+filepath.Join(workspace, "pandocster.yaml")+"\n") {
+		t.Fatalf("stdout = %q", output)
+	}
+	if !strings.Contains(output, "pandoc.bin = user-pandoc  (user)\n") {
+		t.Fatalf("stdout = %q", output)
+	}
+	if !strings.Contains(output, "pandoc.metadata.title = User  (user)\n") {
+		t.Fatalf("stdout = %q", output)
+	}
+	if !strings.Contains(output, "pandoc.metadata.author = Local  (local)\n") {
+		t.Fatalf("stdout = %q", output)
+	}
+}
+
+func TestIgnoreConfigModes(t *testing.T) {
+	workspace := t.TempDir()
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home)
+	chdir(t, workspace)
+
+	temp := t.TempDir()
+	t.Setenv("TMP", temp)
+	t.Setenv("TEMP", temp)
+	t.Setenv("TMPDIR", temp)
+	userDir := filepath.Join(home, ".config", "pandocster")
+	if err := os.MkdirAll(userDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	writeFile(t, filepath.Join(userDir, "pandocster.yaml"), "pandocster:\n  pandoc:\n    bin: user-pandoc\n")
+	writeFile(t, filepath.Join(workspace, "pandocster.yaml"), "pandocster:\n  pandoc:\n    bin: local-pandoc\n")
+
+	cases := []struct {
+		args []string
+		want string
+		skip string
+	}{
+		{[]string{"config", "--ignore-config", "user"}, "pandoc.bin = local-pandoc  (local)\n", "user  "},
+		{[]string{"--ignore-config", "local", "config"}, "pandoc.bin = user-pandoc  (user)\n", "local  "},
+		{[]string{"config", "--ignore-config", "both"}, "pandoc.bin = pandoc  (defaults)\n", "local  "},
+	}
+	for _, test := range cases {
+		var stdout bytes.Buffer
+		var stderr bytes.Buffer
+		if code := Run(test.args, &stdout, &stderr); code != 0 {
+			t.Fatalf("Run(%v) = %d, stderr = %q", test.args, code, stderr.String())
+		}
+		if !strings.Contains(stdout.String(), test.want) {
+			t.Fatalf("Run(%v) stdout = %q", test.args, stdout.String())
+		}
+		if strings.Contains(stdout.String(), test.skip) {
+			t.Fatalf("Run(%v) kept ignored source: %q", test.args, stdout.String())
+		}
+	}
+}
+
+func TestInvalidIgnoreConfigReturnsOne(t *testing.T) {
+	workspace := isolateHome(t)
+	chdir(t, workspace)
+
+	for _, args := range [][]string{
+		{"config", "--ignore-config", ""},
+		{"config", "--ignore-config", "all"},
+		{"config", "--ignore-config"},
+	} {
+		var stdout bytes.Buffer
+		var stderr bytes.Buffer
+		if code := Run(args, &stdout, &stderr); code != 1 {
+			t.Fatalf("Run(%v) = %d, want 1, stderr = %q", args, code, stderr.String())
+		}
+	}
+}
+
+func TestRepeatedFlagConflictReturnsOne(t *testing.T) {
+	workspace := isolateHome(t)
+	chdir(t, workspace)
+
+	var stdout bytes.Buffer
+	var stderr bytes.Buffer
+	if code := Run([]string{"config", "--workspace", workspace, "--workspace", t.TempDir()}, &stdout, &stderr); code != 1 {
+		t.Fatalf("Run() = %d, want 1, stderr = %q", code, stderr.String())
+	}
+}
+
+func TestConfigVerboseWritesStderr(t *testing.T) {
+	workspace := isolateHome(t)
 	chdir(t, workspace)
 
 	reader, writer, err := os.Pipe()
@@ -88,7 +199,7 @@ func TestConfigVerboseWritesStderr(t *testing.T) {
 		t.Fatalf("Run() = %d, stderr = %q", code, stderr.String())
 	}
 	_ = writer.Close()
-	buf := make([]byte, 2048)
+	buf := make([]byte, 4096)
 	n, _ := reader.Read(buf)
 	if !strings.Contains(string(buf[:n]), "INFO ") {
 		t.Fatalf("verbose stderr = %q", string(buf[:n]))
@@ -96,9 +207,7 @@ func TestConfigVerboseWritesStderr(t *testing.T) {
 }
 
 func TestMissingWorkspaceReturnsOne(t *testing.T) {
-	workspace := t.TempDir()
-	t.Setenv("HOME", t.TempDir())
-	t.Setenv("USERPROFILE", os.Getenv("HOME"))
+	workspace := isolateHome(t)
 	chdir(t, workspace)
 
 	var stdout bytes.Buffer
@@ -109,19 +218,53 @@ func TestMissingWorkspaceReturnsOne(t *testing.T) {
 	}
 }
 
-func TestInvalidConfigReturnsOne(t *testing.T) {
-	workspace := t.TempDir()
-	t.Setenv("HOME", t.TempDir())
-	t.Setenv("USERPROFILE", os.Getenv("HOME"))
-	chdir(t, workspace)
-	if err := os.WriteFile(filepath.Join(workspace, "pandocster.yaml"), []byte("variables: {}\n"), 0o644); err != nil {
+func TestRelativeWorkspace(t *testing.T) {
+	root := isolateHome(t)
+	chdir(t, root)
+	workspace := filepath.Join(root, "project")
+	if err := os.Mkdir(workspace, 0o755); err != nil {
 		t.Fatal(err)
 	}
+	writeFile(t, filepath.Join(workspace, "pandocster.yaml"), "pandocster:\n  pandoc:\n    bin: ./tools/pandoc\n")
+
+	var stdout bytes.Buffer
+	var stderr bytes.Buffer
+	if code := Run([]string{"config", "--workspace", "project"}, &stdout, &stderr); code != 0 {
+		t.Fatalf("Run() = %d, stderr = %q", code, stderr.String())
+	}
+	want := "pandoc.bin = " + filepath.Join(workspace, "tools", "pandoc") + "  (local)\n"
+	if !strings.Contains(stdout.String(), want) {
+		t.Fatalf("stdout = %q", stdout.String())
+	}
+}
+
+func TestInvalidConfigReturnsOne(t *testing.T) {
+	workspace := isolateHome(t)
+	chdir(t, workspace)
+	writeFile(t, filepath.Join(workspace, "pandocster.yaml"), "variables: {}\n")
 
 	var stdout bytes.Buffer
 	var stderr bytes.Buffer
 	if code := Run([]string{"config"}, &stdout, &stderr); code != 1 {
 		t.Fatalf("Run() = %d, want 1", code)
+	}
+	if !strings.Contains(stderr.String(), "failed to read parameters:") {
+		t.Fatalf("stderr = %q", stderr.String())
+	}
+}
+
+func TestWorkspaceFlagBeforeCommand(t *testing.T) {
+	root := isolateHome(t)
+	chdir(t, root)
+	workspace := filepath.Join(root, "project")
+	if err := os.Mkdir(workspace, 0o755); err != nil {
+		t.Fatal(err)
+	}
+
+	var stdout bytes.Buffer
+	var stderr bytes.Buffer
+	if code := Run([]string{"--workspace", workspace, "config"}, &stdout, &stderr); code != 0 {
+		t.Fatalf("Run() = %d, stderr = %q", code, stderr.String())
 	}
 }
 
@@ -134,6 +277,18 @@ func journalFiles(t *testing.T) []string {
 	return matches
 }
 
+func isolateHome(t *testing.T) string {
+	t.Helper()
+	home := t.TempDir()
+	temp := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home)
+	t.Setenv("TMP", temp)
+	t.Setenv("TEMP", temp)
+	t.Setenv("TMPDIR", temp)
+	return t.TempDir()
+}
+
 func chdir(t *testing.T, dir string) {
 	t.Helper()
 	original, err := os.Getwd()
@@ -144,4 +299,11 @@ func chdir(t *testing.T, dir string) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = os.Chdir(original) })
+}
+
+func writeFile(t *testing.T, path string, content string) {
+	t.Helper()
+	if err := os.WriteFile(path, []byte(content), 0o644); err != nil {
+		t.Fatal(err)
+	}
 }

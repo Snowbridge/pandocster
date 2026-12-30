@@ -9,100 +9,232 @@ import (
 	"github.com/Snowbridge/pandocster/internal/platform/logger"
 )
 
-func TestLoadUsesBuiltInDefaults(t *testing.T) {
-	workspace := t.TempDir()
-	t.Setenv("HOME", t.TempDir())
-	t.Setenv("USERPROFILE", os.Getenv("HOME"))
-	chdir(t, workspace)
-
-	store, err := Load(CLIParams{}, nil)
-	if err != nil {
-		t.Fatalf("Load() error = %v", err)
+func TestNewWritesDefaults(t *testing.T) {
+	isolateEnv(t)
+	store := New(t.TempDir(), nil, nil)
+	if store.Source("pandoc.bin") != "defaults" {
+		t.Fatalf("source = %q", store.Source("pandoc.bin"))
 	}
-	if store.ConfigName() != "built-in defaults" {
-		t.Fatalf("ConfigName() = %q", store.ConfigName())
-	}
-	pandoc, _ := store.Values()["pandoc"].(map[string]any)
+	pandoc := store.Values()["pandoc"].(map[string]any)
 	if pandoc["bin"] != "pandoc" {
 		t.Fatalf("pandoc.bin = %#v", pandoc["bin"])
 	}
+	chain := store.Chain()
+	if len(chain) != 1 || chain[0].ID != "defaults" {
+		t.Fatalf("chain = %#v", chain)
+	}
 }
 
-func TestLoadPrefersLocalConfig(t *testing.T) {
+func TestMergeYAMLKeepsInheritedKeys(t *testing.T) {
 	workspace := t.TempDir()
-	home := t.TempDir()
-	t.Setenv("HOME", home)
-	t.Setenv("USERPROFILE", home)
-	chdir(t, workspace)
+	userPath := filepath.Join(workspace, "user.yaml")
+	localPath := filepath.Join(workspace, "local.yaml")
+	writeFile(t, userPath, "pandocster:\n  pandoc:\n    bin: user-pandoc\n    metadata:\n      title: User\n")
+	writeFile(t, localPath, "pandocster:\n  pandoc:\n    metadata:\n      author: Local\n")
 
-	writeFile(t, filepath.Join(workspace, "pandocster.yaml"), "pandocster:\n  pandoc:\n    bin: local-pandoc\n")
-	userDir := filepath.Join(home, ".config", "pandocster")
-	if err := os.MkdirAll(userDir, 0o755); err != nil {
-		t.Fatal(err)
+	store := New(workspace, nil, nil)
+	if err := store.MergeYAML(userPath, "user"); err != nil {
+		t.Fatalf("MergeYAML(user) error = %v", err)
 	}
-	writeFile(t, filepath.Join(userDir, "pandocster.yaml"), "pandocster:\n  pandoc:\n    bin: user-pandoc\n")
+	if err := store.MergeYAML(localPath, "local"); err != nil {
+		t.Fatalf("MergeYAML(local) error = %v", err)
+	}
 
-	store, err := Load(CLIParams{}, nil)
-	if err != nil {
-		t.Fatalf("Load() error = %v", err)
-	}
-	if store.ConfigName() != filepath.Join(workspace, "pandocster.yaml") {
-		t.Fatalf("ConfigName() = %q", store.ConfigName())
-	}
 	pandoc := store.Values()["pandoc"].(map[string]any)
-	if pandoc["bin"] != "local-pandoc" {
+	if pandoc["bin"] != "user-pandoc" {
 		t.Fatalf("pandoc.bin = %#v", pandoc["bin"])
 	}
+	if store.Source("pandoc.bin") != "user" {
+		t.Fatalf("pandoc.bin source = %q", store.Source("pandoc.bin"))
+	}
+	metadata := pandoc["metadata"].(map[string]any)
+	if metadata["title"] != "User" || metadata["author"] != "Local" {
+		t.Fatalf("metadata = %#v", metadata)
+	}
+	if store.Source("pandoc.metadata.title") != "user" {
+		t.Fatalf("title source = %q", store.Source("pandoc.metadata.title"))
+	}
+	if store.Source("pandoc.metadata.author") != "local" {
+		t.Fatalf("author source = %q", store.Source("pandoc.metadata.author"))
+	}
 }
 
-func TestLoadUsesUserConfig(t *testing.T) {
+func TestMergeYAMLReplacesStringArray(t *testing.T) {
+	workspace := t.TempDir()
+	userPath := filepath.Join(workspace, "user.yaml")
+	localPath := filepath.Join(workspace, "local.yaml")
+	writeFile(t, userPath, "pandocster:\n  pandoc:\n    filters:\n      - a.lua\n      - b.lua\n")
+	writeFile(t, localPath, "pandocster:\n  pandoc:\n    filters:\n      - c.lua\n")
+
+	store := New(workspace, nil, nil)
+	if err := store.MergeYAML(userPath, "user"); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.MergeYAML(localPath, "local"); err != nil {
+		t.Fatal(err)
+	}
+
+	filters := store.Values()["pandoc"].(map[string]any)["filters"].([]any)
+	if len(filters) != 1 || filters[0] != filepath.Join(workspace, "c.lua") {
+		t.Fatalf("filters = %#v", filters)
+	}
+	if store.Source("pandoc.filters") != "local" {
+		t.Fatalf("filters source = %q", store.Source("pandoc.filters"))
+	}
+}
+
+func TestNullRestoresDefaultAndResetsValues(t *testing.T) {
+	workspace := t.TempDir()
+	path := filepath.Join(workspace, "pandocster.yaml")
+	writeFile(t, path, "pandocster:\n  pandoc:\n    bin: custom\n    filters:\n      - a.lua\n  variables:\n    Name: keep\n    Drop: gone\n")
+
+	store := New(workspace, nil, nil)
+	if err := store.MergeYAML(path, "user"); err != nil {
+		t.Fatal(err)
+	}
+
+	resetPath := filepath.Join(workspace, "reset.yaml")
+	writeFile(t, resetPath, "pandocster:\n  pandoc:\n    bin: null\n    filters: null\n  variables:\n    Drop: null\n    Missing: null\n")
+	if err := store.MergeYAML(resetPath, "local"); err != nil {
+		t.Fatal(err)
+	}
+
+	pandoc := store.Values()["pandoc"].(map[string]any)
+	if pandoc["bin"] != "pandoc" || store.Source("pandoc.bin") != "defaults" {
+		t.Fatalf("pandoc.bin = %#v source=%q", pandoc["bin"], store.Source("pandoc.bin"))
+	}
+	filters := pandoc["filters"].([]any)
+	if len(filters) != 0 || store.Source("pandoc.filters") != "defaults" {
+		t.Fatalf("filters = %#v source=%q", filters, store.Source("pandoc.filters"))
+	}
+	variables := store.Values()["variables"].(map[string]any)
+	if _, exists := variables["Drop"]; exists {
+		t.Fatalf("variables = %#v", variables)
+	}
+	if variables["Name"] != "keep" {
+		t.Fatalf("variables = %#v", variables)
+	}
+}
+
+func TestNullRestoresPandocDefaults(t *testing.T) {
+	workspace := t.TempDir()
+	path := filepath.Join(workspace, "pandocster.yaml")
+	writeFile(t, path, "pandocster:\n  pandoc:\n    bin: custom\n")
+	store := New(workspace, nil, nil)
+	if err := store.MergeYAML(path, "user"); err != nil {
+		t.Fatal(err)
+	}
+
+	resetPath := filepath.Join(workspace, "reset.yaml")
+	writeFile(t, resetPath, "pandocster:\n  pandoc: null\n")
+	if err := store.MergeYAML(resetPath, "local"); err != nil {
+		t.Fatal(err)
+	}
+	if store.Values()["pandoc"].(map[string]any)["bin"] != "pandoc" {
+		t.Fatalf("pandoc = %#v", store.Values()["pandoc"])
+	}
+	if store.Source("pandoc.bin") != "defaults" {
+		t.Fatalf("source = %q", store.Source("pandoc.bin"))
+	}
+}
+
+func TestEmptyRootIsAccepted(t *testing.T) {
+	workspace := t.TempDir()
+	path := filepath.Join(workspace, "pandocster.yaml")
+	writeFile(t, path, "pandocster:\n")
+	store := New(workspace, nil, nil)
+	if err := store.MergeYAML(path, "local"); err != nil {
+		t.Fatalf("MergeYAML() error = %v", err)
+	}
+}
+
+func TestPreservesKeyCase(t *testing.T) {
+	workspace := t.TempDir()
+	path := filepath.Join(workspace, "pandocster.yaml")
+	writeFile(t, path, "pandocster:\n  variables:\n    MyVar: Value\n")
+	store := New(workspace, nil, nil)
+	if err := store.MergeYAML(path, "user"); err != nil {
+		t.Fatal(err)
+	}
+	variables := store.Values()["variables"].(map[string]any)
+	if variables["MyVar"] != "Value" {
+		t.Fatalf("variables = %#v", variables)
+	}
+}
+
+func TestExpandsKnownPathsOnly(t *testing.T) {
 	workspace := t.TempDir()
 	home := t.TempDir()
 	t.Setenv("HOME", home)
 	t.Setenv("USERPROFILE", home)
-	chdir(t, workspace)
+	path := filepath.Join(workspace, "pandocster.yaml")
+	writeFile(t, path, "pandocster:\n  pandoc:\n    bin: ./tools/pandoc\n    filters:\n      - filters/a.lua\n  variables:\n    note: and/or\n")
 
-	userDir := filepath.Join(home, ".config", "pandocster")
-	if err := os.MkdirAll(userDir, 0o755); err != nil {
+	store := New(workspace, nil, nil)
+	if err := store.MergeYAML(path, "local"); err != nil {
 		t.Fatal(err)
 	}
-	userPath := filepath.Join(userDir, "pandocster.yaml")
-	writeFile(t, userPath, "pandocster:\n  pandoc:\n    bin: user-pandoc\n")
-
-	store, err := Load(CLIParams{}, nil)
-	if err != nil {
-		t.Fatalf("Load() error = %v", err)
+	pandoc := store.Values()["pandoc"].(map[string]any)
+	if pandoc["bin"] != filepath.Join(workspace, "tools", "pandoc") {
+		t.Fatalf("pandoc.bin = %#v", pandoc["bin"])
 	}
-	if store.ConfigName() != userPath {
-		t.Fatalf("ConfigName() = %q, want %q", store.ConfigName(), userPath)
+	filters := pandoc["filters"].([]any)
+	if filters[0] != filepath.Join(workspace, "filters", "a.lua") {
+		t.Fatalf("filters = %#v", filters)
+	}
+	if store.Values()["variables"].(map[string]any)["note"] != "and/or" {
+		t.Fatalf("variables = %#v", store.Values()["variables"])
+	}
+
+	homePath := filepath.Join(workspace, "home.yaml")
+	writeFile(t, homePath, "pandocster:\n  pandoc:\n    bin: ~/bin/pandoc\n")
+	if err := store.MergeYAML(homePath, "user"); err != nil {
+		t.Fatal(err)
+	}
+	if store.Values()["pandoc"].(map[string]any)["bin"] != filepath.Join(home, "bin", "pandoc") {
+		t.Fatalf("home bin = %#v", store.Values()["pandoc"].(map[string]any)["bin"])
 	}
 }
 
-func TestLoadRejectsInvalidDocuments(t *testing.T) {
+func TestBarePandocBinStaysBare(t *testing.T) {
 	workspace := t.TempDir()
-	t.Setenv("HOME", t.TempDir())
-	t.Setenv("USERPROFILE", os.Getenv("HOME"))
-	chdir(t, workspace)
+	path := filepath.Join(workspace, "pandocster.yaml")
+	writeFile(t, path, "pandocster:\n  pandoc:\n    bin: mypandoc\n")
+	store := New(workspace, nil, nil)
+	if err := store.MergeYAML(path, "local"); err != nil {
+		t.Fatal(err)
+	}
+	if store.Values()["pandoc"].(map[string]any)["bin"] != "mypandoc" {
+		t.Fatalf("pandoc.bin = %#v", store.Values()["pandoc"].(map[string]any)["bin"])
+	}
+}
 
+func TestRejectsInvalidDocuments(t *testing.T) {
+	workspace := t.TempDir()
+	store := New(workspace, nil, nil)
 	cases := []string{
 		"pandocster: [\n",
 		"variables: {}\n",
 		"pandocster:\n  pandoc:\n    bin: a\n    bin: b\n",
+		"pandocster: text\n",
 	}
 	for _, content := range cases {
-		writeFile(t, filepath.Join(workspace, "pandocster.yaml"), content)
-		if _, err := Load(CLIParams{}, nil); err == nil {
-			t.Fatalf("Load() expected error for %q", content)
+		path := filepath.Join(workspace, "pandocster.yaml")
+		writeFile(t, path, content)
+		if err := store.MergeYAML(path, "local"); err == nil {
+			t.Fatalf("MergeYAML() expected error for %q", content)
 		}
+	}
+	if err := store.MergeYAML(filepath.Join(workspace, "missing.yaml"), "local"); err == nil {
+		t.Fatal("MergeYAML() expected read error")
 	}
 }
 
-func TestLoadWarnsUnknownKey(t *testing.T) {
+func TestUnknownKeysWarnAndDrop(t *testing.T) {
+	isolateEnv(t)
 	workspace := t.TempDir()
-	t.Setenv("HOME", t.TempDir())
-	t.Setenv("USERPROFILE", os.Getenv("HOME"))
-	chdir(t, workspace)
-	writeFile(t, filepath.Join(workspace, "pandocster.yaml"), "pandocster:\n  extra: true\n")
+	path := filepath.Join(workspace, "pandocster.yaml")
+	writeFile(t, path, "extra: true\npandocster:\n  extra: true\n  debug: true\n  workspace: here\n  pandoc:\n    bin: pandoc\n    unknown: 1\n")
 
 	log, err := logger.Open(false, false, time.Now())
 	if err != nil {
@@ -113,65 +245,116 @@ func TestLoadWarnsUnknownKey(t *testing.T) {
 		_ = os.Remove(log.Path())
 	})
 
-	if _, err := Load(CLIParams{}, log); err != nil {
-		t.Fatalf("Load() error = %v", err)
-	}
-}
-
-func TestRelativeWorkspaceAndPathExpansion(t *testing.T) {
-	root := t.TempDir()
-	t.Setenv("HOME", root)
-	t.Setenv("USERPROFILE", root)
-	chdir(t, root)
-	workspace := filepath.Join(root, "project")
-	if err := os.Mkdir(workspace, 0o755); err != nil {
+	store := New(workspace, log, []Flag{{Name: "workspace", HasDefault: false}})
+	if err := store.MergeYAML(path, "local"); err != nil {
 		t.Fatal(err)
 	}
-	writeFile(t, filepath.Join(workspace, "pandocster.yaml"), "pandocster:\n  pandoc:\n    bin: ./tools/pandoc\n")
-
-	store, err := Load(CLIParams{Workspace: "project", WorkspaceSet: true}, nil)
-	if err != nil {
-		t.Fatalf("Load() error = %v", err)
+	values := store.Values()
+	if _, exists := values["extra"]; exists {
+		t.Fatalf("unknown key kept: %#v", values)
 	}
-	if store.Workspace() != workspace {
-		t.Fatalf("Workspace() = %q, want %q", store.Workspace(), workspace)
+	if _, exists := values["debug"]; exists {
+		t.Fatalf("service flag kept: %#v", values)
 	}
-	pandoc := store.Values()["pandoc"].(map[string]any)
-	wantBin := filepath.Join(workspace, "tools", "pandoc")
-	if pandoc["bin"] != wantBin {
-		t.Fatalf("pandoc.bin = %#v, want %q", pandoc["bin"], wantBin)
+	pandoc := values["pandoc"].(map[string]any)
+	if _, exists := pandoc["unknown"]; exists {
+		t.Fatalf("unknown pandoc key kept: %#v", pandoc)
 	}
 }
 
-func TestCLIOverridesConfig(t *testing.T) {
+func TestYAMLKeepsFlagWithoutDefault(t *testing.T) {
 	workspace := t.TempDir()
-	t.Setenv("HOME", t.TempDir())
-	t.Setenv("USERPROFILE", os.Getenv("HOME"))
-	chdir(t, workspace)
-	writeFile(t, filepath.Join(workspace, "pandocster.yaml"), "pandocster:\n  pandoc:\n    bin: file-pandoc\n")
-
-	store, err := Load(CLIParams{Values: map[string]any{"pandoc.bin": "cli-pandoc"}}, nil)
-	if err != nil {
-		t.Fatalf("Load() error = %v", err)
+	path := filepath.Join(workspace, "pandocster.yaml")
+	writeFile(t, path, "pandocster:\n  prepared: out\n")
+	store := New(workspace, nil, []Flag{{Name: "prepared", HasDefault: false}})
+	if err := store.MergeYAML(path, "local"); err != nil {
+		t.Fatal(err)
 	}
-	pandoc := store.Values()["pandoc"].(map[string]any)
-	if pandoc["bin"] != "cli-pandoc" {
-		t.Fatalf("pandoc.bin = %#v", pandoc["bin"])
+	if store.Values()["prepared"] != "out" {
+		t.Fatalf("prepared = %#v", store.Values()["prepared"])
 	}
 }
 
-func chdir(t *testing.T, dir string) {
-	t.Helper()
-	original, err := os.Getwd()
+func TestMergeArgsSelectsFlags(t *testing.T) {
+	store := New(t.TempDir(), nil, nil)
+	err := store.MergeArgs([]Flag{
+		{Name: "debug", Value: true, HasDefault: true, Changed: true},
+		{Name: "prepared", Value: "cli", HasDefault: false, Changed: true},
+		{Name: "optional", Value: "skip", HasDefault: false, Changed: false},
+		{Name: "mode", Value: "fast", HasDefault: true, Changed: false},
+	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := os.Chdir(dir); err != nil {
+	values := store.Values()
+	if values["prepared"] != "cli" || store.Source("prepared") != "argv" {
+		t.Fatalf("prepared = %#v source=%q", values["prepared"], store.Source("prepared"))
+	}
+	if values["mode"] != "fast" {
+		t.Fatalf("mode = %#v", values["mode"])
+	}
+	if _, exists := values["optional"]; exists {
+		t.Fatalf("optional kept: %#v", values)
+	}
+	if _, exists := values["debug"]; exists {
+		t.Fatalf("debug kept: %#v", values)
+	}
+	chain := store.Chain()
+	if chain[len(chain)-1].ID != "argv" {
+		t.Fatalf("chain = %#v", chain)
+	}
+}
+
+func TestNullResetsArrayWithoutDefault(t *testing.T) {
+	workspace := t.TempDir()
+	path := filepath.Join(workspace, "pandocster.yaml")
+	writeFile(t, path, "pandocster:\n  prepared:\n    - a\n    - b\n")
+	store := New(workspace, nil, []Flag{{Name: "prepared", HasDefault: false}})
+	if err := store.MergeYAML(path, "user"); err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() {
-		_ = os.Chdir(original)
-	})
+
+	resetPath := filepath.Join(workspace, "reset.yaml")
+	writeFile(t, resetPath, "pandocster:\n  prepared: null\n")
+	if err := store.MergeYAML(resetPath, "local"); err != nil {
+		t.Fatal(err)
+	}
+	prepared := store.Values()["prepared"].([]any)
+	if len(prepared) != 0 || store.Source("prepared") != "local" {
+		t.Fatalf("prepared = %#v source=%q", prepared, store.Source("prepared"))
+	}
+}
+
+func TestMergeArgsRequiresParameter(t *testing.T) {
+	store := New(t.TempDir(), nil, nil)
+	err := store.MergeArgs([]Flag{{Name: "input", Required: true}})
+	if err == nil {
+		t.Fatal("MergeArgs() expected missing required parameter")
+	}
+}
+
+func TestYAMLDropsFlagWithDefault(t *testing.T) {
+	workspace := t.TempDir()
+	path := filepath.Join(workspace, "pandocster.yaml")
+	writeFile(t, path, "pandocster:\n  mode: yaml\n")
+	store := New(workspace, nil, []Flag{{Name: "mode", HasDefault: true}})
+	if err := store.MergeYAML(path, "local"); err != nil {
+		t.Fatal(err)
+	}
+	if _, exists := store.Values()["mode"]; exists {
+		t.Fatalf("mode kept: %#v", store.Values())
+	}
+}
+
+func isolateEnv(t *testing.T) {
+	t.Helper()
+	home := t.TempDir()
+	temp := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home)
+	t.Setenv("TMP", temp)
+	t.Setenv("TEMP", temp)
+	t.Setenv("TMPDIR", temp)
 }
 
 func writeFile(t *testing.T, path string, content string) {

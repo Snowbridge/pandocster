@@ -13,175 +13,427 @@ import (
 )
 
 const (
-	localConfigName   = "pandocster.yaml"
-	defaultConfigName = "built-in defaults"
-	rootKey           = "pandocster"
+	rootKey          = "pandocster"
+	sourceDefaults   = "defaults"
+	sourceArgv       = "argv"
+	pandocBinDefault = "pandoc"
 )
 
-var knownRootKeys = map[string]struct{}{
+var skeletonKeys = map[string]struct{}{
 	"variables":             {},
 	"numerators":            {},
 	"pandoc":                {},
 	"block-code-processors": {},
 }
 
-var knownPandocKeys = map[string]struct{}{
+var pandocKeys = map[string]struct{}{
 	"bin":      {},
 	"filters":  {},
 	"metadata": {},
 	"options":  {},
 }
 
-// CLIParams holds already parsed flags that ConfigStore may merge.
-type CLIParams struct {
-	Workspace    string
-	WorkspaceSet bool
-	Values       map[string]any
+var serviceFlags = map[string]struct{}{
+	"help":          {},
+	"version":       {},
+	"debug":         {},
+	"verbose":       {},
+	"workspace":     {},
+	"ignore-config": {},
 }
 
-// Store holds effective run parameters.
+// Flag describes one parsed CLI flag for ConfigStore.
+type Flag struct {
+	Name       string
+	Value      any
+	HasDefault bool
+	Changed    bool
+	Required   bool
+}
+
+// ChainItem is one source in merge order.
+type ChainItem struct {
+	ID   string
+	Path string
+}
+
+type valueNode struct {
+	value    any
+	source   string
+	children map[string]*valueNode
+}
+
+// Store holds effective run parameters and the source of each value.
 type Store struct {
-	workspace  string
-	configName string
-	values     map[string]any
+	baseDir string
+	log     *logger.Logger
+	flags   map[string]Flag
+	root    *valueNode
+	chain   []ChainItem
 }
 
-// Load reads config, applies defaults and merges CLI values.
-func Load(cli CLIParams, log *logger.Logger) (*Store, error) {
-	workspace, err := effectiveWorkspace(cli)
+type documentHolder struct {
+	document map[string]any
+	siblings map[string]any
+}
+
+type yamlDecoder struct{}
+
+type decoderRegistry struct {
+	decoder yamlDecoder
+}
+
+// New creates a store with built-in defaults.
+func New(baseDir string, log *logger.Logger, flags []Flag) *Store {
+	store := &Store{
+		baseDir: baseDir,
+		log:     log,
+		flags:   map[string]Flag{},
+		root:    &valueNode{children: map[string]*valueNode{}},
+	}
+	for _, flag := range flags {
+		store.flags[flag.Name] = flag
+	}
+	store.applyDefaults()
+	store.chain = append(store.chain, ChainItem{ID: sourceDefaults})
+	return store
+}
+
+// MergeYAML reads one YAML file and merges it into the store.
+func (s *Store) MergeYAML(path string, sourceID string) error {
+	data, err := os.ReadFile(path)
 	if err != nil {
-		return nil, err
+		return fmt.Errorf("read config: %w", err)
 	}
 
-	configPath, found, err := selectConfig(workspace)
-	if err != nil {
-		return nil, err
+	registry := &decoderRegistry{}
+	runtime := viper.NewWithOptions(viper.WithDecoderRegistry(registry))
+	runtime.SetConfigType("yaml")
+	if err := runtime.ReadConfig(bytes.NewReader(data)); err != nil {
+		return fmt.Errorf("parse config: %w", err)
 	}
 
-	runtime := viper.New()
-	applyDefaults(runtime)
-
-	configName := defaultConfigName
-	if found {
-		data, err := os.ReadFile(configPath)
-		if err != nil {
-			return nil, fmt.Errorf("read config: %w", err)
-		}
-		if err := validateDocument(data, log); err != nil {
-			return nil, err
-		}
-		runtime.SetConfigType("yaml")
-		if err := runtime.ReadConfig(bytes.NewReader(data)); err != nil {
-			return nil, fmt.Errorf("parse config: %w", err)
-		}
-		configName = configPath
+	holder, ok := runtime.Get(rootKey).(documentHolder)
+	if !ok {
+		return fmt.Errorf("missing root key %s", rootKey)
 	}
-
-	mergeCLI(runtime, cli.Values)
-	values := expandValues(runtime.GetStringMap(rootKey), workspace)
-
-	return &Store{
-		workspace:  workspace,
-		configName: configName,
-		values:     values,
-	}, nil
+	for key := range holder.siblings {
+		s.warnUnknown(key)
+	}
+	filtered := s.filterDocument(holder.document)
+	s.mergeSource(s.root, filtered, sourceID, "")
+	s.expandSourcePaths(filtered, "")
+	s.chain = append(s.chain, ChainItem{ID: sourceID, Path: path})
+	return nil
 }
 
-// Workspace returns the effective working directory.
-func (s *Store) Workspace() string {
-	return s.workspace
-}
-
-// ConfigName returns the effective config name.
-func (s *Store) ConfigName() string {
-	return s.configName
+// MergeArgs merges parsed CLI flags into the store.
+func (s *Store) MergeArgs(flags []Flag) error {
+	selected := map[string]any{}
+	for _, flag := range flags {
+		s.flags[flag.Name] = flag
+		if _, service := serviceFlags[flag.Name]; service {
+			continue
+		}
+		if flag.HasDefault || flag.Changed {
+			selected[flag.Name] = flag.Value
+		}
+	}
+	s.mergeSource(s.root, selected, sourceArgv, "")
+	s.expandSourcePaths(selected, "")
+	s.chain = append(s.chain, ChainItem{ID: sourceArgv})
+	if err := s.requireParameters(flags); err != nil {
+		return err
+	}
+	return nil
 }
 
 // Values returns effective parameter values.
 func (s *Store) Values() map[string]any {
-	return s.values
+	return cloneMap(s.root.asMap())
 }
 
-func effectiveWorkspace(cli CLIParams) (string, error) {
-	cwd, err := os.Getwd()
+// Source returns the source identifier of one dotted key.
+func (s *Store) Source(path string) string {
+	node := s.lookup(path)
+	if node == nil {
+		return ""
+	}
+	return node.source
+}
+
+// Chain returns sources in merge order.
+func (s *Store) Chain() []ChainItem {
+	items := make([]ChainItem, len(s.chain))
+	copy(items, s.chain)
+	return items
+}
+
+func (s *Store) applyDefaults() {
+	defaults := map[string]any{
+		"variables":  map[string]any{},
+		"numerators": map[string]any{},
+		"pandoc": map[string]any{
+			"bin":      pandocBinDefault,
+			"filters":  []any{},
+			"metadata": map[string]any{},
+			"options":  map[string]any{},
+		},
+		"block-code-processors": map[string]any{},
+	}
+	s.mergeSource(s.root, defaults, sourceDefaults, "")
+}
+
+func (s *Store) filterDocument(document map[string]any) map[string]any {
+	filtered := map[string]any{}
+	for key, value := range document {
+		if s.unknownRootKey(key) {
+			s.warnUnknown(key)
+			continue
+		}
+		if key == "pandoc" {
+			filtered[key] = s.filterPandoc(value)
+			continue
+		}
+		filtered[key] = value
+	}
+	return filtered
+}
+
+func (s *Store) filterPandoc(value any) any {
+	mapping, ok := asStringMap(value)
+	if !ok {
+		return value
+	}
+	filtered := map[string]any{}
+	for key, nested := range mapping {
+		if _, known := pandocKeys[key]; !known {
+			s.warnUnknown("pandoc." + key)
+			continue
+		}
+		filtered[key] = nested
+	}
+	return filtered
+}
+
+func (s *Store) unknownRootKey(key string) bool {
+	if _, known := skeletonKeys[key]; known {
+		return false
+	}
+	if _, service := serviceFlags[key]; service {
+		return true
+	}
+	flag, exists := s.flags[key]
+	if exists && flag.HasDefault {
+		return true
+	}
+	if exists && !flag.HasDefault {
+		return false
+	}
+	return true
+}
+
+func (s *Store) warnUnknown(key string) {
+	if s.log == nil {
+		return
+	}
+	_ = s.log.Warn("configstore", "unknown key "+key, nil)
+}
+
+func (s *Store) mergeSource(current *valueNode, incoming map[string]any, sourceID string, prefix string) {
+	if current.children == nil {
+		current.children = map[string]*valueNode{}
+		current.value = nil
+		current.source = sourceID
+	}
+	for key, value := range incoming {
+		path := joinPath(prefix, key)
+		s.mergeKey(current, key, value, sourceID, path)
+	}
+}
+
+func (s *Store) mergeKey(parent *valueNode, key string, incoming any, sourceID string, path string) {
+	child := parent.children[key]
+	if incoming == nil {
+		s.mergeNull(parent, key, child, sourceID, path)
+		return
+	}
+	if mapping, ok := asStringMap(incoming); ok {
+		if child == nil || child.children == nil {
+			child = &valueNode{children: map[string]*valueNode{}, source: sourceID}
+			parent.children[key] = child
+		}
+		s.mergeSource(child, mapping, sourceID, path)
+		return
+	}
+	if array, ok := incoming.([]any); ok {
+		parent.children[key] = &valueNode{value: cloneValue(array), source: sourceID}
+		return
+	}
+	parent.children[key] = &valueNode{value: incoming, source: sourceID}
+}
+
+func (s *Store) mergeNull(parent *valueNode, key string, child *valueNode, sourceID string, path string) {
+	if defaultValue, ok := defaultAt(path); ok {
+		parent.children[key] = nodeFromValue(defaultValue, sourceDefaults)
+		return
+	}
+	if child == nil {
+		return
+	}
+	if child.children != nil {
+		delete(parent.children, key)
+		return
+	}
+	if _, ok := child.value.([]any); ok {
+		parent.children[key] = &valueNode{value: []any{}, source: sourceID}
+		return
+	}
+	delete(parent.children, key)
+}
+
+func (s *Store) expandSourcePaths(incoming map[string]any, prefix string) {
+	for key := range incoming {
+		path := joinPath(prefix, key)
+		node := s.lookup(path)
+		if node == nil {
+			continue
+		}
+		if mapping, ok := asStringMap(incoming[key]); ok {
+			s.expandSourcePaths(mapping, path)
+			continue
+		}
+		s.expandNode(path, node)
+	}
+}
+
+func (s *Store) expandNode(path string, node *valueNode) {
+	switch path {
+	case "pandoc.bin":
+		text, ok := node.value.(string)
+		if !ok {
+			return
+		}
+		node.value = expandBin(text, s.baseDir)
+	case "pandoc.filters":
+		items, ok := node.value.([]any)
+		if !ok {
+			return
+		}
+		expanded := make([]any, len(items))
+		for i, item := range items {
+			text, ok := item.(string)
+			if !ok {
+				expanded[i] = item
+				continue
+			}
+			expanded[i] = expandFilter(text, s.baseDir)
+		}
+		node.value = expanded
+	}
+}
+
+func (s *Store) requireParameters(flags []Flag) error {
+	for _, flag := range flags {
+		if !flag.Required {
+			continue
+		}
+		if s.lookup(flag.Name) == nil {
+			return fmt.Errorf("missing required parameter %s", flag.Name)
+		}
+	}
+	return nil
+}
+
+func (s *Store) lookup(path string) *valueNode {
+	if path == "" {
+		return s.root
+	}
+	current := s.root
+	for _, part := range strings.Split(path, ".") {
+		if current == nil || current.children == nil {
+			return nil
+		}
+		current = current.children[part]
+	}
+	return current
+}
+
+func (n *valueNode) asMap() map[string]any {
+	if n == nil {
+		return map[string]any{}
+	}
+	if n.children == nil {
+		return map[string]any{}
+	}
+	result := map[string]any{}
+	for key, child := range n.children {
+		if child.children != nil {
+			result[key] = child.asMap()
+			continue
+		}
+		result[key] = cloneValue(child.value)
+	}
+	return result
+}
+
+func (r *decoderRegistry) Decoder(format string) (viper.Decoder, error) {
+	if strings.ToLower(format) != "yaml" {
+		return nil, fmt.Errorf("unsupported format %s", format)
+	}
+	return r.decoder, nil
+}
+
+func (yamlDecoder) Decode(data []byte, dest map[string]any) error {
+	document, siblings, err := parseDocument(data)
 	if err != nil {
-		return "", err
+		return err
 	}
-	if !cli.WorkspaceSet || cli.Workspace == "" {
-		return cwd, nil
-	}
-	workspace := cli.Workspace
-	if !filepath.IsAbs(workspace) {
-		workspace = filepath.Join(cwd, workspace)
-	}
-	return filepath.Clean(workspace), nil
+	dest[rootKey] = documentHolder{document: document, siblings: siblings}
+	return nil
 }
 
-func selectConfig(workspace string) (string, bool, error) {
-	localPath := filepath.Join(workspace, localConfigName)
-	if fileExists(localPath) {
-		return localPath, true, nil
-	}
-
-	home, err := os.UserHomeDir()
-	if err != nil {
-		return "", false, err
-	}
-	userPath := filepath.Join(home, ".config", "pandocster", localConfigName)
-	if fileExists(userPath) {
-		return userPath, true, nil
-	}
-	return "", false, nil
-}
-
-func fileExists(path string) bool {
-	info, err := os.Stat(path)
-	return err == nil && !info.IsDir()
-}
-
-func applyDefaults(runtime *viper.Viper) {
-	runtime.SetDefault("pandocster.pandoc.bin", "pandoc")
-	runtime.SetDefault("pandocster.variables", map[string]any{})
-	runtime.SetDefault("pandocster.numerators", map[string]any{})
-	runtime.SetDefault("pandocster.pandoc.filters", []any{})
-	runtime.SetDefault("pandocster.pandoc.metadata", map[string]any{})
-	runtime.SetDefault("pandocster.pandoc.options", map[string]any{})
-	runtime.SetDefault("pandocster.block-code-processors", map[string]any{})
-}
-
-func validateDocument(data []byte, log *logger.Logger) error {
+func parseDocument(data []byte) (map[string]any, map[string]any, error) {
 	var root yaml.Node
 	if err := yaml.Unmarshal(data, &root); err != nil {
-		return fmt.Errorf("yaml syntax: %w", err)
+		return nil, nil, fmt.Errorf("yaml syntax: %w", err)
 	}
 	if root.Kind == 0 || len(root.Content) == 0 {
-		return fmt.Errorf("missing root key %s", rootKey)
+		return nil, nil, fmt.Errorf("missing root key %s", rootKey)
 	}
 	doc := root.Content[0]
 	if err := checkDuplicateKeys(doc); err != nil {
-		return err
+		return nil, nil, err
 	}
 	if doc.Kind != yaml.MappingNode {
-		return fmt.Errorf("missing root key %s", rootKey)
+		return nil, nil, fmt.Errorf("missing root key %s", rootKey)
 	}
 
-	foundRoot := false
-	for i := 0; i < len(doc.Content); i += 2 {
-		key := doc.Content[i].Value
-		value := doc.Content[i+1]
+	var decoded map[string]any
+	if err := doc.Decode(&decoded); err != nil {
+		return nil, nil, fmt.Errorf("yaml syntax: %w", err)
+	}
+	if decoded == nil {
+		return nil, nil, fmt.Errorf("missing root key %s", rootKey)
+	}
+	raw, exists := decoded[rootKey]
+	if !exists {
+		return nil, nil, fmt.Errorf("missing root key %s", rootKey)
+	}
+	siblings := map[string]any{}
+	for key, value := range decoded {
 		if key != rootKey {
-			warnUnknown(log, key)
-			continue
-		}
-		foundRoot = true
-		if err := warnUnknownTree(value, log); err != nil {
-			return err
+			siblings[key] = value
 		}
 	}
-	if !foundRoot {
-		return fmt.Errorf("missing root key %s", rootKey)
+	if raw == nil {
+		return map[string]any{}, siblings, nil
 	}
-	return nil
+	document, ok := asStringMap(raw)
+	if !ok {
+		return nil, nil, fmt.Errorf("missing root key %s", rootKey)
+	}
+	return document, siblings, nil
 }
 
 func checkDuplicateKeys(node *yaml.Node) error {
@@ -210,93 +462,110 @@ func checkDuplicateKeys(node *yaml.Node) error {
 	return nil
 }
 
-func warnUnknownTree(node *yaml.Node, log *logger.Logger) error {
-	if node.Kind != yaml.MappingNode {
-		return nil
+func defaultAt(path string) (any, bool) {
+	defaults := map[string]any{
+		"variables":             map[string]any{},
+		"numerators":            map[string]any{},
+		"pandoc":                map[string]any{"bin": pandocBinDefault, "filters": []any{}, "metadata": map[string]any{}, "options": map[string]any{}},
+		"pandoc.bin":            pandocBinDefault,
+		"pandoc.filters":        []any{},
+		"pandoc.metadata":       map[string]any{},
+		"pandoc.options":        map[string]any{},
+		"block-code-processors": map[string]any{},
 	}
-	for i := 0; i < len(node.Content); i += 2 {
-		key := node.Content[i].Value
-		value := node.Content[i+1]
-		if _, ok := knownRootKeys[key]; !ok {
-			warnUnknown(log, key)
-			continue
+	value, ok := defaults[path]
+	return cloneValue(value), ok
+}
+
+func nodeFromValue(value any, sourceID string) *valueNode {
+	if mapping, ok := asStringMap(value); ok {
+		node := &valueNode{children: map[string]*valueNode{}, source: sourceID}
+		for key, nested := range mapping {
+			node.children[key] = nodeFromValue(nested, sourceID)
 		}
-		if key == "pandoc" {
-			warnUnknownPandoc(value, log)
-		}
+		return node
 	}
-	return nil
+	return &valueNode{value: cloneValue(value), source: sourceID}
 }
 
-func warnUnknownPandoc(node *yaml.Node, log *logger.Logger) {
-	if node.Kind != yaml.MappingNode {
-		return
-	}
-	for i := 0; i < len(node.Content); i += 2 {
-		key := node.Content[i].Value
-		if _, ok := knownPandocKeys[key]; !ok {
-			warnUnknown(log, "pandoc."+key)
-		}
-	}
-}
-
-func warnUnknown(log *logger.Logger, key string) {
-	if log == nil {
-		return
-	}
-	_ = log.Warn("configstore", "unknown key "+key, nil)
-}
-
-func mergeCLI(runtime *viper.Viper, values map[string]any) {
-	for key, value := range values {
-		runtime.Set("pandocster."+key, value)
-	}
-}
-
-func expandValues(values map[string]any, workspace string) map[string]any {
-	expanded := map[string]any{}
-	for key, value := range values {
-		expanded[key] = expandValue(value, workspace)
-	}
-	return expanded
-}
-
-func expandValue(value any, workspace string) any {
+func asStringMap(value any) (map[string]any, bool) {
 	switch typed := value.(type) {
-	case string:
-		return expandPath(typed, workspace)
 	case map[string]any:
-		return expandValues(typed, workspace)
+		return typed, true
+	case map[any]any:
+		converted := map[string]any{}
+		for key, nested := range typed {
+			converted[fmt.Sprint(key)] = nested
+		}
+		return converted, true
+	default:
+		return nil, false
+	}
+}
+
+func cloneMap(values map[string]any) map[string]any {
+	cloned := map[string]any{}
+	for key, value := range values {
+		cloned[key] = cloneValue(value)
+	}
+	return cloned
+}
+
+func cloneValue(value any) any {
+	switch typed := value.(type) {
+	case map[string]any:
+		return cloneMap(typed)
 	case []any:
 		items := make([]any, len(typed))
 		for i, item := range typed {
-			items[i] = expandValue(item, workspace)
+			items[i] = cloneValue(item)
 		}
 		return items
 	default:
-		return value
+		return typed
 	}
 }
 
-func expandPath(value string, workspace string) string {
+func joinPath(prefix string, key string) string {
+	if prefix == "" {
+		return key
+	}
+	return prefix + "." + key
+}
+
+func expandBin(value string, baseDir string) string {
 	if value == "" {
 		return value
 	}
-	if strings.HasPrefix(value, "~") {
+	if !looksLikePath(value) && !strings.HasPrefix(value, "~") {
+		return value
+	}
+	return expandPath(value, baseDir)
+}
+
+func expandFilter(value string, baseDir string) string {
+	if value == "" {
+		return value
+	}
+	return expandPath(value, baseDir)
+}
+
+func expandPath(value string, baseDir string) string {
+	expanded := value
+	if strings.HasPrefix(expanded, "~") {
 		home, err := os.UserHomeDir()
 		if err == nil {
-			if value == "~" {
-				return home
-			}
-			if strings.HasPrefix(value, "~/") || strings.HasPrefix(value, `~\`) {
-				return filepath.Join(home, value[2:])
+			if expanded == "~" {
+				expanded = home
+			} else if strings.HasPrefix(expanded, "~/") || strings.HasPrefix(expanded, `~\`) {
+				expanded = filepath.Join(home, expanded[2:])
 			}
 		}
 	}
-	if filepath.IsAbs(value) || !looksLikePath(value) {
-		return value
+	if filepath.IsAbs(expanded) {
+		return filepath.Clean(expanded)
 	}
-	return filepath.Join(workspace, value)
+	return filepath.Join(baseDir, expanded)
 }
 
 func looksLikePath(value string) bool {
