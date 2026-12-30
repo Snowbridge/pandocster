@@ -92,6 +92,7 @@ Typical work uses `.agents/skills/<name>/SKILL.md`:
 | Capability | `write-capability` |
 | ADR | `write-adr` |
 | Architecture model | `update-architecture` |
+| Component specification | `write-component-specification` |
 | CLI contract | `write-cli-specification` |
 | Code | `implement-application` |
 | Playbook | `update-playbook` |

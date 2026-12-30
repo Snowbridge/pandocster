@@ -26,7 +26,7 @@ disable-model-invocation: false
 2. Если раскладка каталогов кода не задана в `artifacts.md` — спроси,
    не выбирай её сам.
 3. Реализуй только поведение, которое уже покрыто спецификацией.
-4. Если код требует иного контракта — сначала скилл `write-cli-specification`.
+4. Если код требует иного контракта — сначала скилл `write-component-specification`, для команды CLI — `write-cli-specification`.
 5. Порог покрытия читай в `thresholds.md`.
 6. Имена и нотацию кода читай в `playbook/standards/naming-and-notation.md`.
 

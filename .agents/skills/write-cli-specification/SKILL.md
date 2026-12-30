@@ -22,7 +22,8 @@ disable-model-invocation: false
 
 ## Порядок
 
-1. Выполни `artifact-gate-check`: нужна capability.
+1. Выполни `artifact-gate-check`: нужна capability. Разложи поведение
+   по компонентам и оформи документ по `write-component-specification`.
 2. Прочитай README спецификаций и карту источников правды.
 3. Контракт одной команды или субкоманды положи отдельным текстовым документом
    в `application/documentation/specifications/`.
