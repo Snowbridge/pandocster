@@ -46,7 +46,13 @@ func TestRunPrintsChainAndValues(t *testing.T) {
 	if !strings.Contains(output, "variables.MyVar = Value  (local)\n") {
 		t.Fatalf("stdout = %q", output)
 	}
-	if !strings.Contains(output, "numerators = {}  (defaults)\n") {
+	if !strings.Contains(output, "numerators.#.delimiter = .  (defaults)\n") {
+		t.Fatalf("stdout = %q", output)
+	}
+	if !strings.Contains(output, "pandoc.metadata.lang = ru  (defaults)\n") {
+		t.Fatalf("stdout = %q", output)
+	}
+	if !strings.Contains(output, "pandoc.options.toc = true  (defaults)\n") {
 		t.Fatalf("stdout = %q", output)
 	}
 }

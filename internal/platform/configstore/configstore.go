@@ -170,18 +170,44 @@ func (s *Store) Chain() []ChainItem {
 }
 
 func (s *Store) applyDefaults() {
-	defaults := map[string]any{
-		"variables":  map[string]any{},
-		"numerators": map[string]any{},
+	s.mergeSource(s.root, builtInDefaults(), sourceDefaults, "")
+}
+
+func builtInDefaults() map[string]any {
+	return map[string]any{
+		"variables": map[string]any{},
+		"numerators": map[string]any{
+			"#": map[string]any{
+				"delimiter": ".",
+				"start":     1,
+				"suffix":    ".",
+			},
+			"##": map[string]any{
+				"delimiter": ".",
+				"start":     1,
+				"suffix":    ".",
+			},
+		},
 		"pandoc": map[string]any{
-			"bin":      pandocBinDefault,
-			"filters":  []any{},
-			"metadata": map[string]any{},
-			"options":  map[string]any{},
+			"bin":     pandocBinDefault,
+			"filters": []any{},
+			"metadata": map[string]any{
+				"lang":      "ru",
+				"toc-title": "Оглавление",
+				"mainfont":  "Times New Roman",
+				"sansfont":  "Arial",
+				"monofont":  "Consolas",
+			},
+			"options": map[string]any{
+				"toc":             true,
+				"toc-depth":       3,
+				"standalone":      true,
+				"embed-resources": true,
+				"pdf-engine":      "lualatex",
+			},
 		},
 		"block-code-processors": map[string]any{},
 	}
-	s.mergeSource(s.root, defaults, sourceDefaults, "")
 }
 
 func (s *Store) filterDocument(document map[string]any) map[string]any {
@@ -463,18 +489,19 @@ func checkDuplicateKeys(node *yaml.Node) error {
 }
 
 func defaultAt(path string) (any, bool) {
-	defaults := map[string]any{
-		"variables":             map[string]any{},
-		"numerators":            map[string]any{},
-		"pandoc":                map[string]any{"bin": pandocBinDefault, "filters": []any{}, "metadata": map[string]any{}, "options": map[string]any{}},
-		"pandoc.bin":            pandocBinDefault,
-		"pandoc.filters":        []any{},
-		"pandoc.metadata":       map[string]any{},
-		"pandoc.options":        map[string]any{},
-		"block-code-processors": map[string]any{},
+	current := any(builtInDefaults())
+	for _, part := range strings.Split(path, ".") {
+		mapping, ok := asStringMap(current)
+		if !ok {
+			return nil, false
+		}
+		next, exists := mapping[part]
+		if !exists {
+			return nil, false
+		}
+		current = next
 	}
-	value, ok := defaults[path]
-	return cloneValue(value), ok
+	return cloneValue(current), true
 }
 
 func nodeFromValue(value any, sourceID string) *valueNode {

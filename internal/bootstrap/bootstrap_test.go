@@ -64,6 +64,15 @@ func TestConfigPrintsDefaultsAndWritesJournal(t *testing.T) {
 	if !strings.Contains(stdout.String(), "pandoc.bin = pandoc  (defaults)\n") {
 		t.Fatalf("stdout = %q", stdout.String())
 	}
+	if !strings.Contains(stdout.String(), "numerators.#.start = 1  (defaults)\n") {
+		t.Fatalf("stdout = %q", stdout.String())
+	}
+	if !strings.Contains(stdout.String(), "pandoc.metadata.toc-title = Оглавление  (defaults)\n") {
+		t.Fatalf("stdout = %q", stdout.String())
+	}
+	if !strings.Contains(stdout.String(), "pandoc.options.pdf-engine = lualatex  (defaults)\n") {
+		t.Fatalf("stdout = %q", stdout.String())
+	}
 	after := journalFiles(t)
 	if len(after) <= len(before) {
 		t.Fatalf("config did not create a journal")

@@ -49,8 +49,22 @@ ConfigStore принимает на вход следующие данные. В
 Встроенные дефолты:
 
 - `pandocster.pandoc.bin` равен `pandoc`;
-- `variables`, `numerators`, `pandoc.filters`, `pandoc.metadata`,
-  `pandoc.options` и `block-code-processors` — пустые коллекции.
+- `numerators."#"` задаёт `delimiter` равным `.`, `start` равным
+  `1` и `suffix` равным `.`;
+- `numerators."##"` задаёт `delimiter` равным `.`, `start` равным
+  `1` и `suffix` равным `.`;
+- `pandoc.metadata.lang` равен `ru`;
+- `pandoc.metadata.toc-title` равен `Оглавление`;
+- `pandoc.metadata.mainfont` равен `Times New Roman`;
+- `pandoc.metadata.sansfont` равен `Arial`;
+- `pandoc.metadata.monofont` равен `Consolas`;
+- `pandoc.options.toc` равен `true`;
+- `pandoc.options.toc-depth` равен `3`;
+- `pandoc.options.standalone` равен `true`;
+- `pandoc.options.embed-resources` равен `true`;
+- `pandoc.options.pdf-engine` равен `lualatex`;
+- `variables`, `pandoc.filters` и `block-code-processors` —
+  пустые коллекции.
 
 Иных встроенных дефолтов сейчас нет.
 

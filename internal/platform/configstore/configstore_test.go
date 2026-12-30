@@ -19,6 +19,22 @@ func TestNewWritesDefaults(t *testing.T) {
 	if pandoc["bin"] != "pandoc" {
 		t.Fatalf("pandoc.bin = %#v", pandoc["bin"])
 	}
+	numerators := store.Values()["numerators"].(map[string]any)
+	heading := numerators["#"].(map[string]any)
+	if heading["delimiter"] != "." || heading["start"] != 1 || heading["suffix"] != "." {
+		t.Fatalf("numerators.# = %#v", heading)
+	}
+	if store.Source("numerators.#.start") != "defaults" {
+		t.Fatalf("numerators.#.start source = %q", store.Source("numerators.#.start"))
+	}
+	metadata := pandoc["metadata"].(map[string]any)
+	if metadata["lang"] != "ru" || metadata["toc-title"] != "Оглавление" {
+		t.Fatalf("pandoc.metadata = %#v", metadata)
+	}
+	options := pandoc["options"].(map[string]any)
+	if options["toc"] != true || options["toc-depth"] != 3 || options["pdf-engine"] != "lualatex" {
+		t.Fatalf("pandoc.options = %#v", options)
+	}
 	chain := store.Chain()
 	if len(chain) != 1 || chain[0].ID != "defaults" {
 		t.Fatalf("chain = %#v", chain)
@@ -135,6 +151,36 @@ func TestNullRestoresPandocDefaults(t *testing.T) {
 	}
 	if store.Source("pandoc.bin") != "defaults" {
 		t.Fatalf("source = %q", store.Source("pandoc.bin"))
+	}
+	metadata := store.Values()["pandoc"].(map[string]any)["metadata"].(map[string]any)
+	if metadata["lang"] != "ru" || store.Source("pandoc.metadata.lang") != "defaults" {
+		t.Fatalf("pandoc.metadata = %#v", metadata)
+	}
+}
+
+func TestNullRestoresNestedDefaults(t *testing.T) {
+	workspace := t.TempDir()
+	path := filepath.Join(workspace, "pandocster.yaml")
+	writeFile(t, path, "pandocster:\n  numerators:\n    \"#\":\n      start: 9\n  pandoc:\n    metadata:\n      lang: en\n")
+	store := New(workspace, nil, nil)
+	if err := store.MergeYAML(path, "user"); err != nil {
+		t.Fatal(err)
+	}
+
+	resetPath := filepath.Join(workspace, "reset.yaml")
+	writeFile(t, resetPath, "pandocster:\n  numerators: null\n  pandoc:\n    metadata:\n      lang: null\n")
+	if err := store.MergeYAML(resetPath, "local"); err != nil {
+		t.Fatal(err)
+	}
+
+	numerators := store.Values()["numerators"].(map[string]any)
+	heading := numerators["#"].(map[string]any)
+	if heading["start"] != 1 || store.Source("numerators") != "defaults" {
+		t.Fatalf("numerators = %#v source=%q", numerators, store.Source("numerators"))
+	}
+	metadata := store.Values()["pandoc"].(map[string]any)["metadata"].(map[string]any)
+	if metadata["lang"] != "ru" || store.Source("pandoc.metadata.lang") != "defaults" {
+		t.Fatalf("lang = %#v source=%q", metadata["lang"], store.Source("pandoc.metadata.lang"))
 	}
 }
 
