@@ -4,19 +4,16 @@
 эффективные значения с указанием источника. Своих параметров
 команда не принимает.
 
-Компонент опирается на [повторяемую подготовку публикации][setup]
-и на [публикацию из дерева Markdown][publication]. Общие флаги
-и коды возврата задаёт [Bootstrap][bootstrap]. Цепочку источников,
-эффективные значения и источник каждого значения задаёт
-[ConfigStore][configstore]. Язык консольного вывода
-задаёт [ADR-26122903][lang].
+Общие флаги и коды возврата задаёт [Bootstrap]. Цепочку источников,
+эффективные значения и источник каждого значения задаёт [ConfigStore].
+Язык консольного вывода задаёт [ADR-26122903][lang].
 
 ## Контракт
 
 ### Вход
 
-Получает управление от [Bootstrap][bootstrap] после открытия
-[Logger][logger] и склейки параметров в [ConfigStore][configstore].
+Получает управление от [Bootstrap] после открытия [Logger] и склейки
+параметров в [ConfigStore].
 
 Своих параметров команда не принимает. Общие флаги действуют
 по правилам Bootstrap.
@@ -61,12 +58,10 @@ Bootstrap до вызова команды.
 
 <!-- LINKS -->
 
-[setup]: ../../product-intent/capability/authoring-setup.md
-[publication]: ../../product-intent/capability/markdown-publication.md
-[bootstrap]: ../bootstrap.md
-[configstore]: ../platform/configstore.md
-[logger]: ../platform/logger.md
-[lang]: ../../ADR/ADR-26122903-english-cli-console.md
-[cli]: ../../ADR/ADR-26122602-cobra-pflag-cli.md
-[store]: ../../ADR/ADR-26122603-viper-yaml-config.md
-[architecture]: ../../architecture/README.md
+[Bootstrap]: ../../bootstrap.md
+[ConfigStore]: ../../platform/configstore.md
+[Logger]: ../../platform/logger.md
+[lang]: ../../../ADR/ADR-26122903-english-cli-console.md
+[cli]: ../../../ADR/ADR-26122602-cobra-pflag-cli.md
+[store]: ../../../ADR/ADR-26122603-viper-yaml-config.md
+[architecture]: ../../../architecture/README.md
