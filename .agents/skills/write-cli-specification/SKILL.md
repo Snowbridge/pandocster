@@ -19,6 +19,9 @@ disable-model-invocation: false
 3. `playbook/standards/specifications.md`
 4. Capability, на которую опирается контракт:
    `application/documentation/product-intent/capability/README.md`
+5. Канон границы слоёв: `playbook/principles/ssot.md`. Флаги команды,
+   шаги и коды возврата пиши в спецификацию, даже если модель их
+   не перечисляет.
 
 ## Порядок
 

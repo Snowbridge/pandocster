@@ -39,6 +39,8 @@ Until the user explicitly says otherwise:
 | Architecture | `documentation/architecture/README.md` |
 | ADR | `documentation/ADR/README.md` |
 | Specifications | `documentation/specifications/README.md` |
+| Algorithm and component contract | `documentation/specifications/README.md` |
+| Layer SSOT boundary | `../playbook/principles/ssot.md` |
 | Code | `README.md` |
 | Markdown lint | `../.markdownlint-cli2.jsonc` |
 
@@ -58,7 +60,8 @@ and planning are allowed.
   and the code change does not silently alter that contract.
 - Gate B: new or substantial edits under `documentation/specifications/`.
   Pass only if the spec links to a capability in `documentation/product-intent/`.
-  A new capability rests on `motivation/`.
+  A new capability rests on `motivation/`. Missing flags, algorithm steps,
+  or return codes in the architecture model do not fail this gate.
 - Gate C: a choice among alternatives that intent, specs, and ADR do not
   already ground. Do not decide alone. A significant choice is a new ADR
   from `../playbook/templates/adr.md`.
