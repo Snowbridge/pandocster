@@ -18,6 +18,10 @@ func Run(store *configstore.Store, workspace string, stdout io.Writer) int {
 			fmt.Fprintln(stdout, item.ID)
 			continue
 		}
+		if item.Exclusive {
+			fmt.Fprintf(stdout, "%s  %s  exclusive\n", item.ID, item.Path)
+			continue
+		}
 		fmt.Fprintf(stdout, "%s  %s\n", item.ID, item.Path)
 	}
 

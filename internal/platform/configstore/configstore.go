@@ -19,7 +19,14 @@ const (
 	pandocBinDefault = "pandoc"
 )
 
+const (
+	configModeKey       = "config-mode"
+	configModeInclusive = "inclusive"
+	configModeExclusive = "exclusive"
+)
+
 var skeletonKeys = map[string]struct{}{
+	configModeKey:           {},
 	"variables":             {},
 	"numerators":            {},
 	"pandoc":                {},
@@ -63,8 +70,9 @@ type Flag struct {
 
 // ChainItem is one source in merge order.
 type ChainItem struct {
-	ID   string
-	Path string
+	ID        string
+	Path      string
+	Exclusive bool
 }
 
 type valueNode struct {
@@ -143,10 +151,41 @@ func (s *Store) MergeYAML(path string, sourceID string) error {
 		s.warnUnknown(key)
 	}
 	filtered := s.filterDocument(holder.document)
+	exclusive, err := s.configModeExclusive(filtered)
+	if err != nil {
+		return err
+	}
+	if exclusive {
+		s.root = &valueNode{children: map[string]*valueNode{}}
+		s.chain = nil
+		s.mergeSource(s.root, filtered, sourceID, "")
+		s.expandSourcePaths(filtered, "")
+		s.chain = append(s.chain, ChainItem{ID: sourceID, Path: path, Exclusive: true})
+		return nil
+	}
 	s.mergeSource(s.root, filtered, sourceID, "")
 	s.expandSourcePaths(filtered, "")
 	s.chain = append(s.chain, ChainItem{ID: sourceID, Path: path})
 	return nil
+}
+
+func (s *Store) configModeExclusive(document map[string]any) (bool, error) {
+	value, exists := document[configModeKey]
+	if !exists || value == nil {
+		return false, nil
+	}
+	mode, ok := value.(string)
+	if !ok {
+		return false, fmt.Errorf("invalid config-mode")
+	}
+	switch mode {
+	case configModeInclusive:
+		return false, nil
+	case configModeExclusive:
+		return true, nil
+	default:
+		return false, fmt.Errorf("invalid config-mode")
+	}
 }
 
 // MergeArgs merges parsed CLI flags into the store.

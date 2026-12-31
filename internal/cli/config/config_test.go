@@ -51,6 +51,43 @@ func TestRunPrintsChainAndValues(t *testing.T) {
 	}
 }
 
+func TestRunPrintsExclusiveChain(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home)
+	workspace := t.TempDir()
+	store := configstore.New(workspace, nil, nil)
+	userPath := filepath.Join(workspace, "user.yaml")
+	localPath := filepath.Join(workspace, "pandocster.yaml")
+	if err := writeConfig(userPath, "pandocster:\n  pandoc:\n    bin: user-pandoc\n"); err != nil {
+		t.Fatal(err)
+	}
+	if err := writeConfig(localPath, "pandocster:\n  config-mode: exclusive\n  pandoc:\n    bin: local-pandoc\n"); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.MergeYAML(userPath, "user"); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.MergeYAML(localPath, "local"); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.MergeArgs(nil); err != nil {
+		t.Fatal(err)
+	}
+
+	var stdout bytes.Buffer
+	if code := Run(store, workspace, &stdout); code != 0 {
+		t.Fatalf("Run() = %d", code)
+	}
+	output := stdout.String()
+	if !strings.HasPrefix(output, "chain:\nlocal  "+localPath+"  exclusive\nargv\nvalues:\n") {
+		t.Fatalf("stdout = %q", output)
+	}
+	if strings.Contains(output, "user  ") {
+		t.Fatalf("stdout kept user source: %q", output)
+	}
+}
+
 func TestRunCreateWritesLocalAndUser(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("HOME", home)

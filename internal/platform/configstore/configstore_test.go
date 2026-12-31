@@ -92,6 +92,107 @@ func TestMergeYAMLKeepsInheritedKeys(t *testing.T) {
 	}
 }
 
+func TestConfigModeInclusiveKeepsMerge(t *testing.T) {
+	workspace := t.TempDir()
+	userPath := writeNamedConfig(t, workspace, "user.yaml", "pandocster:\n  pandoc:\n    bin: user-pandoc\n    metadata:\n      title: User\n")
+	cases := []string{
+		"pandocster:\n  pandoc:\n    metadata:\n      author: Local\n",
+		"pandocster:\n  config-mode: inclusive\n  pandoc:\n    metadata:\n      author: Local\n",
+		"pandocster:\n  config-mode: null\n  pandoc:\n    metadata:\n      author: Local\n",
+	}
+	for _, content := range cases {
+		store := New(workspace, nil, nil)
+		if err := store.MergeYAML(userPath, "user"); err != nil {
+			t.Fatal(err)
+		}
+		localPath := writeNamedConfig(t, workspace, "local.yaml", content)
+		if err := store.MergeYAML(localPath, "local"); err != nil {
+			t.Fatalf("MergeYAML(%q) error = %v", content, err)
+		}
+		pandoc := store.Values()["pandoc"].(map[string]any)
+		if pandoc["bin"] != "user-pandoc" {
+			t.Fatalf("pandoc.bin = %#v for %q", pandoc["bin"], content)
+		}
+		chain := store.Chain()
+		if len(chain) != 2 || chain[0].ID != "user" || chain[1].ID != "local" || chain[1].Exclusive {
+			t.Fatalf("chain = %#v for %q", chain, content)
+		}
+	}
+}
+
+func TestConfigModeExclusiveReplacesStore(t *testing.T) {
+	workspace := t.TempDir()
+	userPath := writeNamedConfig(t, workspace, "user.yaml", "pandocster:\n  pandoc:\n    bin: user-pandoc\n    metadata:\n      title: User\n")
+	localPath := writeNamedConfig(t, workspace, "local.yaml", "pandocster:\n  config-mode: exclusive\n  pandoc:\n    bin: local-pandoc\n")
+
+	store := New(workspace, nil, nil)
+	store.ApplyDefaults()
+	if err := store.MergeYAML(userPath, "user"); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.MergeYAML(localPath, "local"); err != nil {
+		t.Fatal(err)
+	}
+
+	values := store.Values()
+	pandoc := values["pandoc"].(map[string]any)
+	if pandoc["bin"] != "local-pandoc" {
+		t.Fatalf("pandoc.bin = %#v", pandoc["bin"])
+	}
+	if _, exists := pandoc["metadata"]; exists {
+		t.Fatalf("user metadata kept: %#v", pandoc)
+	}
+	if store.Source("pandoc.bin") != "local" {
+		t.Fatalf("pandoc.bin source = %q", store.Source("pandoc.bin"))
+	}
+	if values["config-mode"] != "exclusive" {
+		t.Fatalf("config-mode = %#v", values["config-mode"])
+	}
+	chain := store.Chain()
+	if len(chain) != 1 || chain[0].ID != "local" || chain[0].Path != localPath || !chain[0].Exclusive {
+		t.Fatalf("chain = %#v", chain)
+	}
+}
+
+func TestConfigModeExclusiveKeepsArgv(t *testing.T) {
+	workspace := t.TempDir()
+	path := writeNamedConfig(t, workspace, "local.yaml", "pandocster:\n  config-mode: exclusive\n  pandoc:\n    bin: local-pandoc\n")
+	store := New(workspace, nil, nil)
+	store.ApplyDefaults()
+	if err := store.MergeYAML(path, "local"); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.MergeArgs([]Flag{{Name: "prepared", Value: "cli", HasDefault: false, Changed: true}}); err != nil {
+		t.Fatal(err)
+	}
+	if store.Values()["prepared"] != "cli" || store.Source("prepared") != "argv" {
+		t.Fatalf("prepared = %#v source=%q", store.Values()["prepared"], store.Source("prepared"))
+	}
+	if store.Values()["pandoc"].(map[string]any)["bin"] != "local-pandoc" {
+		t.Fatalf("pandoc.bin = %#v", store.Values()["pandoc"])
+	}
+	chain := store.Chain()
+	if len(chain) != 2 || !chain[0].Exclusive || chain[1].ID != "argv" {
+		t.Fatalf("chain = %#v", chain)
+	}
+}
+
+func TestConfigModeRejectsInvalidValue(t *testing.T) {
+	workspace := t.TempDir()
+	store := New(workspace, nil, nil)
+	cases := []string{
+		"pandocster:\n  config-mode: other\n",
+		"pandocster:\n  config-mode: true\n",
+		"pandocster:\n  config-mode: 1\n",
+	}
+	for _, content := range cases {
+		path := writeNamedConfig(t, workspace, "pandocster.yaml", content)
+		if err := store.MergeYAML(path, "local"); err == nil {
+			t.Fatalf("MergeYAML() expected error for %q", content)
+		}
+	}
+}
+
 func TestMergeYAMLReplacesStringArray(t *testing.T) {
 	workspace := t.TempDir()
 	userPath := filepath.Join(workspace, "user.yaml")
