@@ -294,11 +294,14 @@ func TestConfigCreateLocalUserDefaultAndForce(t *testing.T) {
 
 	stdout.Reset()
 	stderr.Reset()
-	if code := Run([]string{"config", "create"}, &stdout, &stderr); code != 2 {
-		t.Fatalf("Run(create existing) = %d, want 2", code)
+	if code := Run([]string{"config", "create"}, &stdout, &stderr); code != 1 {
+		t.Fatalf("Run(create existing) = %d, want 1", code)
+	}
+	if !strings.Contains(stderr.String(), "rerun with --force to replace") {
+		t.Fatalf("stderr = %q", stderr.String())
 	}
 
-	writeFile(t, localPath, "pandocster:\n  pandoc:\n    metadata:\n      title: Keep\n")
+	writeFile(t, localPath, "pandocster:\n  pandoc:\n    bin: pandoc\n    metadata:\n      title: Keep\n")
 	stdout.Reset()
 	if code := Run([]string{"config", "create", "--force", "--default"}, &stdout, &stderr); code != 0 {
 		t.Fatalf("Run(create force) = %d, stderr = %q", code, stderr.String())
@@ -330,6 +333,36 @@ func TestConfigCreateLocalUserDefaultAndForce(t *testing.T) {
 	}
 	if !strings.Contains(stdout.String(), "chain:\n") || !strings.Contains(stdout.String(), "values:\n") {
 		t.Fatalf("config stdout = %q", stdout.String())
+	}
+}
+
+func TestConfigWithoutPandocBinReturnsOne(t *testing.T) {
+	workspace := isolateHome(t)
+	chdir(t, workspace)
+	writeFile(t, filepath.Join(workspace, "pandocster.yaml"), "pandocster:\n  pandoc:\n    metadata:\n      title: Local\n")
+
+	var stdout bytes.Buffer
+	var stderr bytes.Buffer
+	if code := Run([]string{"config"}, &stdout, &stderr); code != 1 {
+		t.Fatalf("Run() = %d, want 1, stderr = %q", code, stderr.String())
+	}
+}
+
+func TestConfigWithYAMLOmitsDefaultsFromChain(t *testing.T) {
+	workspace := isolateHome(t)
+	chdir(t, workspace)
+	writeFile(t, filepath.Join(workspace, "pandocster.yaml"), "pandocster:\n  pandoc:\n    bin: local-pandoc\n")
+
+	var stdout bytes.Buffer
+	var stderr bytes.Buffer
+	if code := Run([]string{"config"}, &stdout, &stderr); code != 0 {
+		t.Fatalf("Run() = %d, stderr = %q", code, stderr.String())
+	}
+	if strings.Contains(stdout.String(), "defaults\n") {
+		t.Fatalf("stdout = %q", stdout.String())
+	}
+	if !strings.Contains(stdout.String(), "pandoc.bin = local-pandoc  (local)\n") {
+		t.Fatalf("stdout = %q", stdout.String())
 	}
 }
 

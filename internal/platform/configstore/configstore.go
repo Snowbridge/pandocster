@@ -93,7 +93,7 @@ type decoderRegistry struct {
 	decoder yamlDecoder
 }
 
-// New creates a store with built-in defaults.
+// New creates an empty store.
 func New(baseDir string, log *logger.Logger, flags []Flag) *Store {
 	store := &Store{
 		baseDir: baseDir,
@@ -104,9 +104,21 @@ func New(baseDir string, log *logger.Logger, flags []Flag) *Store {
 	for _, flag := range flags {
 		store.flags[flag.Name] = flag
 	}
-	store.applyDefaults()
-	store.chain = append(store.chain, ChainItem{ID: sourceDefaults})
 	return store
+}
+
+// ApplyDefaults writes built-in defaults into the store.
+func (s *Store) ApplyDefaults() {
+	s.mergeSource(s.root, builtInDefaults(), sourceDefaults, "")
+	s.chain = append(s.chain, ChainItem{ID: sourceDefaults})
+}
+
+// ValidateRequired checks required effective fields.
+func (s *Store) ValidateRequired() error {
+	if s.lookup("pandoc.bin") == nil {
+		return fmt.Errorf("missing required parameter pandoc.bin")
+	}
+	return nil
 }
 
 // MergeYAML reads one YAML file and merges it into the store.
@@ -172,6 +184,15 @@ func (s *Store) Source(path string) string {
 	return node.source
 }
 
+// WriteConflictError reports that the target config file already exists.
+type WriteConflictError struct {
+	Path string
+}
+
+func (e *WriteConflictError) Error() string {
+	return "config file already exists: " + e.Path
+}
+
 // Chain returns sources in merge order.
 func (s *Store) Chain() []ChainItem {
 	items := make([]ChainItem, len(s.chain))
@@ -191,7 +212,7 @@ func (s *Store) WriteYAML(path string, valueSet string, replace bool) (string, e
 	if !replace {
 		_, statErr := os.Stat(resolved)
 		if statErr == nil {
-			return "", fmt.Errorf("config file already exists: %s", resolved)
+			return "", &WriteConflictError{Path: resolved}
 		}
 		if !os.IsNotExist(statErr) {
 			return "", fmt.Errorf("stat config: %w", statErr)
@@ -246,25 +267,10 @@ func stripWriteKeys(values map[string]any, flags map[string]Flag) map[string]any
 	return filtered
 }
 
-func (s *Store) applyDefaults() {
-	s.mergeSource(s.root, builtInDefaults(), sourceDefaults, "")
-}
-
 func builtInDefaults() map[string]any {
 	return map[string]any{
-		"variables": map[string]any{},
-		"numerators": map[string]any{
-			"#": map[string]any{
-				"delimiter": ".",
-				"start":     1,
-				"suffix":    ".",
-			},
-			"##": map[string]any{
-				"delimiter": ".",
-				"start":     1,
-				"suffix":    ".",
-			},
-		},
+		"variables":  map[string]any{},
+		"numerators": map[string]any{},
 		"pandoc": map[string]any{
 			"bin":     pandocBinDefault,
 			"filters": []any{},
@@ -358,7 +364,7 @@ func (s *Store) mergeSource(current *valueNode, incoming map[string]any, sourceI
 func (s *Store) mergeKey(parent *valueNode, key string, incoming any, sourceID string, path string) {
 	child := parent.children[key]
 	if incoming == nil {
-		s.mergeNull(parent, key, child, sourceID, path)
+		delete(parent.children, key)
 		return
 	}
 	if mapping, ok := asStringMap(incoming); ok {
@@ -374,25 +380,6 @@ func (s *Store) mergeKey(parent *valueNode, key string, incoming any, sourceID s
 		return
 	}
 	parent.children[key] = &valueNode{value: incoming, source: sourceID}
-}
-
-func (s *Store) mergeNull(parent *valueNode, key string, child *valueNode, sourceID string, path string) {
-	if defaultValue, ok := defaultAt(path); ok {
-		parent.children[key] = nodeFromValue(defaultValue, sourceDefaults)
-		return
-	}
-	if child == nil {
-		return
-	}
-	if child.children != nil {
-		delete(parent.children, key)
-		return
-	}
-	if _, ok := child.value.([]any); ok {
-		parent.children[key] = &valueNode{value: []any{}, source: sourceID}
-		return
-	}
-	delete(parent.children, key)
 }
 
 func (s *Store) expandSourcePaths(incoming map[string]any, prefix string) {
@@ -563,33 +550,6 @@ func checkDuplicateKeys(node *yaml.Node) error {
 		}
 	}
 	return nil
-}
-
-func defaultAt(path string) (any, bool) {
-	current := any(builtInDefaults())
-	for _, part := range strings.Split(path, ".") {
-		mapping, ok := asStringMap(current)
-		if !ok {
-			return nil, false
-		}
-		next, exists := mapping[part]
-		if !exists {
-			return nil, false
-		}
-		current = next
-	}
-	return cloneValue(current), true
-}
-
-func nodeFromValue(value any, sourceID string) *valueNode {
-	if mapping, ok := asStringMap(value); ok {
-		node := &valueNode{children: map[string]*valueNode{}, source: sourceID}
-		for key, nested := range mapping {
-			node.children[key] = nodeFromValue(nested, sourceID)
-		}
-		return node
-	}
-	return &valueNode{value: cloneValue(value), source: sourceID}
 }
 
 func asStringMap(value any) (map[string]any, bool) {

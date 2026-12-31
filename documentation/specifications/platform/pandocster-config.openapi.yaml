@@ -44,15 +44,7 @@ components:
         Настройки нумераторов. Ключ первого уровня — имя нумератора.
       additionalProperties:
         $ref: "#/components/schemas/Numerator"
-      default:
-        "#":
-          delimiter: "."
-          start: 1
-          suffix: "."
-        "##":
-          delimiter: "."
-          start: 1
-          suffix: "."
+      default: {}
     Numerator:
       type: object
       description: Настройки одного нумератора.

@@ -17,7 +17,7 @@ func TestRunPrintsChainAndValues(t *testing.T) {
 	workspace := t.TempDir()
 	store := configstore.New(workspace, nil, nil)
 	path := filepath.Join(workspace, "pandocster.yaml")
-	if err := writeConfig(path, "pandocster:\n  pandoc:\n    filters:\n      - a.lua\n      - b.lua\n  variables:\n    MyVar: Value\n"); err != nil {
+	if err := writeConfig(path, "pandocster:\n  pandoc:\n    bin: pandoc\n    filters:\n      - a.lua\n      - b.lua\n  variables:\n    MyVar: Value\n"); err != nil {
 		t.Fatal(err)
 	}
 	if err := store.MergeYAML(path, "local"); err != nil {
@@ -33,10 +33,10 @@ func TestRunPrintsChainAndValues(t *testing.T) {
 	}
 
 	output := stdout.String()
-	if !strings.HasPrefix(output, "chain:\ndefaults\nlocal  "+path+"\nargv\nvalues:\n") {
+	if !strings.HasPrefix(output, "chain:\nlocal  "+path+"\nargv\nvalues:\n") {
 		t.Fatalf("stdout = %q", output)
 	}
-	if !strings.Contains(output, "pandoc.bin = pandoc  (defaults)\n") {
+	if !strings.Contains(output, "pandoc.bin = pandoc  (local)\n") {
 		t.Fatalf("stdout = %q", output)
 	}
 	wantFilters := "pandoc.filters = [" + filepath.Join(workspace, "a.lua") + ", " + filepath.Join(workspace, "b.lua") + "]  (local)\n"
@@ -46,14 +46,8 @@ func TestRunPrintsChainAndValues(t *testing.T) {
 	if !strings.Contains(output, "variables.MyVar = Value  (local)\n") {
 		t.Fatalf("stdout = %q", output)
 	}
-	if !strings.Contains(output, "numerators.#.delimiter = .  (defaults)\n") {
-		t.Fatalf("stdout = %q", output)
-	}
-	if !strings.Contains(output, "pandoc.metadata.lang = ru  (defaults)\n") {
-		t.Fatalf("stdout = %q", output)
-	}
-	if !strings.Contains(output, "pandoc.options.toc = true  (defaults)\n") {
-		t.Fatalf("stdout = %q", output)
+	if strings.Contains(output, "(defaults)") {
+		t.Fatalf("stdout kept defaults: %q", output)
 	}
 }
 
@@ -63,12 +57,14 @@ func TestRunCreateWritesLocalAndUser(t *testing.T) {
 	t.Setenv("USERPROFILE", home)
 	workspace := t.TempDir()
 	store := configstore.New(workspace, nil, nil)
+	store.ApplyDefaults()
 	if err := store.MergeArgs(nil); err != nil {
 		t.Fatal(err)
 	}
 
 	var stdout bytes.Buffer
-	if code := RunCreate(store, workspace, CreateFlags{}, &stdout); code != 0 {
+	var stderr bytes.Buffer
+	if code := RunCreate(store, workspace, CreateFlags{}, &stdout, &stderr); code != 0 {
 		t.Fatalf("RunCreate() = %d", code)
 	}
 	localPath := filepath.Join(workspace, "pandocster.yaml")
@@ -77,7 +73,7 @@ func TestRunCreateWritesLocalAndUser(t *testing.T) {
 	}
 
 	stdout.Reset()
-	if code := RunCreate(store, workspace, CreateFlags{User: true, Defaults: true}, &stdout); code != 0 {
+	if code := RunCreate(store, workspace, CreateFlags{User: true, Defaults: true}, &stdout, &stderr); code != 0 {
 		t.Fatalf("RunCreate(user) = %d", code)
 	}
 	userPath := filepath.Join(home, ".config", "pandocster", "pandocster.yaml")
@@ -86,7 +82,7 @@ func TestRunCreateWritesLocalAndUser(t *testing.T) {
 	}
 }
 
-func TestRunCreateExistingFileReturnsTwo(t *testing.T) {
+func TestRunCreateExistingFileReturnsOne(t *testing.T) {
 	workspace := t.TempDir()
 	store := configstore.New(workspace, nil, nil)
 	path := filepath.Join(workspace, "pandocster.yaml")
@@ -94,11 +90,16 @@ func TestRunCreateExistingFileReturnsTwo(t *testing.T) {
 		t.Fatal(err)
 	}
 	var stdout bytes.Buffer
-	if code := RunCreate(store, workspace, CreateFlags{}, &stdout); code != 2 {
-		t.Fatalf("RunCreate() = %d, want 2", code)
+	var stderr bytes.Buffer
+	if code := RunCreate(store, workspace, CreateFlags{}, &stdout, &stderr); code != 1 {
+		t.Fatalf("RunCreate() = %d, want 1", code)
 	}
 	if stdout.Len() != 0 {
 		t.Fatalf("stdout = %q", stdout.String())
+	}
+	want := "config file already exists: " + path + "; rerun with --force to replace\n"
+	if stderr.String() != want {
+		t.Fatalf("stderr = %q", stderr.String())
 	}
 }
 

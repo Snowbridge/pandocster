@@ -119,7 +119,7 @@ func Run(args []string, stdout io.Writer, stderr io.Writer) int {
 			}
 			opts.workspaceSet = cmd.Flags().Changed("workspace")
 			code := runPrepared(cmd, args, opts, startedAt, stderr, func(store *configstore.Store, workspace string) int {
-				return config.RunCreate(store, workspace, createFlags, stdout)
+				return config.RunCreate(store, workspace, createFlags, stdout, stderr)
 			})
 			commandCode = code
 			if code != 0 {
@@ -192,13 +192,23 @@ func runPrepared(
 	flags := collectFlags(cmd)
 	store := configstore.New(workspace, log, flags)
 
-	if err := mergeConfigs(store, workspace, opts.ignoreConfig); err != nil {
+	mergedYAML, err := mergeConfigs(store, workspace, opts.ignoreConfig)
+	if err != nil {
 		fmt.Fprintf(stderr, "failed to read parameters: %v\n", err)
 		return 1
+	}
+	if !mergedYAML {
+		store.ApplyDefaults()
 	}
 	if err := store.MergeArgs(flags); err != nil {
 		fmt.Fprintf(stderr, "failed to read parameters: %v\n", err)
 		return 1
+	}
+	if cmd.Name() != "create" || !cmd.Flags().Changed("default") {
+		if err := store.ValidateRequired(); err != nil {
+			fmt.Fprintf(stderr, "failed to read parameters: %v\n", err)
+			return 1
+		}
 	}
 
 	commandLine := strings.TrimSpace("pandocster " + strings.Join(args, " "))
@@ -245,31 +255,34 @@ func effectiveWorkspace(opts *options) (string, error) {
 	return filepath.Clean(workspace), nil
 }
 
-func mergeConfigs(store *configstore.Store, workspace string, ignoreConfig string) error {
+func mergeConfigs(store *configstore.Store, workspace string, ignoreConfig string) (bool, error) {
+	merged := false
 	if ignoreConfig != "user" && ignoreConfig != "both" {
 		path, found, err := userConfigPath()
 		if err != nil {
-			return err
+			return false, err
 		}
 		if found {
 			if err := store.MergeYAML(path, userConfigID); err != nil {
-				return err
+				return false, err
 			}
+			merged = true
 		}
 	}
 	if ignoreConfig != "local" && ignoreConfig != "both" {
 		path := filepath.Join(workspace, localConfigName)
 		found, err := configFound(path)
 		if err != nil {
-			return err
+			return false, err
 		}
 		if found {
 			if err := store.MergeYAML(path, localConfigID); err != nil {
-				return err
+				return false, err
 			}
+			merged = true
 		}
 	}
-	return nil
+	return merged, nil
 }
 
 func userConfigPath() (string, bool, error) {

@@ -10,9 +10,21 @@ import (
 	"github.com/Snowbridge/pandocster/internal/platform/logger"
 )
 
-func TestNewWritesDefaults(t *testing.T) {
+func TestNewStartsEmpty(t *testing.T) {
 	isolateEnv(t)
 	store := New(t.TempDir(), nil, nil)
+	if len(store.Values()) != 0 {
+		t.Fatalf("values = %#v", store.Values())
+	}
+	if len(store.Chain()) != 0 {
+		t.Fatalf("chain = %#v", store.Chain())
+	}
+}
+
+func TestApplyDefaultsWritesDefaults(t *testing.T) {
+	isolateEnv(t)
+	store := New(t.TempDir(), nil, nil)
+	store.ApplyDefaults()
 	if store.Source("pandoc.bin") != "defaults" {
 		t.Fatalf("source = %q", store.Source("pandoc.bin"))
 	}
@@ -100,7 +112,7 @@ func TestMergeYAMLReplacesStringArray(t *testing.T) {
 	}
 }
 
-func TestNullRestoresDefaultAndResetsValues(t *testing.T) {
+func TestNullDeletesKeys(t *testing.T) {
 	workspace := t.TempDir()
 	path := filepath.Join(workspace, "pandocster.yaml")
 	writeFile(t, path, "pandocster:\n  pandoc:\n    bin: custom\n    filters:\n      - a.lua\n  variables:\n    Name: keep\n    Drop: gone\n")
@@ -117,12 +129,11 @@ func TestNullRestoresDefaultAndResetsValues(t *testing.T) {
 	}
 
 	pandoc := store.Values()["pandoc"].(map[string]any)
-	if pandoc["bin"] != "pandoc" || store.Source("pandoc.bin") != "defaults" {
-		t.Fatalf("pandoc.bin = %#v source=%q", pandoc["bin"], store.Source("pandoc.bin"))
+	if _, exists := pandoc["bin"]; exists {
+		t.Fatalf("pandoc.bin kept: %#v", pandoc)
 	}
-	filters := pandoc["filters"].([]any)
-	if len(filters) != 0 || store.Source("pandoc.filters") != "defaults" {
-		t.Fatalf("filters = %#v source=%q", filters, store.Source("pandoc.filters"))
+	if _, exists := pandoc["filters"]; exists {
+		t.Fatalf("filters kept: %#v", pandoc)
 	}
 	variables := store.Values()["variables"].(map[string]any)
 	if _, exists := variables["Drop"]; exists {
@@ -133,55 +144,14 @@ func TestNullRestoresDefaultAndResetsValues(t *testing.T) {
 	}
 }
 
-func TestNullRestoresPandocDefaults(t *testing.T) {
-	workspace := t.TempDir()
-	path := filepath.Join(workspace, "pandocster.yaml")
-	writeFile(t, path, "pandocster:\n  pandoc:\n    bin: custom\n")
-	store := New(workspace, nil, nil)
-	if err := store.MergeYAML(path, "user"); err != nil {
+func TestValidateRequiredNeedsPandocBin(t *testing.T) {
+	store := New(t.TempDir(), nil, nil)
+	if err := store.ValidateRequired(); err == nil {
+		t.Fatal("ValidateRequired() expected missing pandoc.bin")
+	}
+	store.ApplyDefaults()
+	if err := store.ValidateRequired(); err != nil {
 		t.Fatal(err)
-	}
-
-	resetPath := filepath.Join(workspace, "reset.yaml")
-	writeFile(t, resetPath, "pandocster:\n  pandoc: null\n")
-	if err := store.MergeYAML(resetPath, "local"); err != nil {
-		t.Fatal(err)
-	}
-	if store.Values()["pandoc"].(map[string]any)["bin"] != "pandoc" {
-		t.Fatalf("pandoc = %#v", store.Values()["pandoc"])
-	}
-	if store.Source("pandoc.bin") != "defaults" {
-		t.Fatalf("source = %q", store.Source("pandoc.bin"))
-	}
-	metadata := store.Values()["pandoc"].(map[string]any)["metadata"].(map[string]any)
-	if metadata["lang"] != "ru" || store.Source("pandoc.metadata.lang") != "defaults" {
-		t.Fatalf("pandoc.metadata = %#v", metadata)
-	}
-}
-
-func TestNullRestoresNestedDefaults(t *testing.T) {
-	workspace := t.TempDir()
-	path := filepath.Join(workspace, "pandocster.yaml")
-	writeFile(t, path, "pandocster:\n  numerators:\n    \"#\":\n      start: 9\n  pandoc:\n    metadata:\n      lang: en\n")
-	store := New(workspace, nil, nil)
-	if err := store.MergeYAML(path, "user"); err != nil {
-		t.Fatal(err)
-	}
-
-	resetPath := filepath.Join(workspace, "reset.yaml")
-	writeFile(t, resetPath, "pandocster:\n  numerators: null\n  pandoc:\n    metadata:\n      lang: null\n")
-	if err := store.MergeYAML(resetPath, "local"); err != nil {
-		t.Fatal(err)
-	}
-
-	numerators := store.Values()["numerators"].(map[string]any)
-	heading := numerators["#"].(map[string]any)
-	if heading["start"] != 1 || store.Source("numerators") != "defaults" {
-		t.Fatalf("numerators = %#v source=%q", numerators, store.Source("numerators"))
-	}
-	metadata := store.Values()["pandoc"].(map[string]any)["metadata"].(map[string]any)
-	if metadata["lang"] != "ru" || store.Source("pandoc.metadata.lang") != "defaults" {
-		t.Fatalf("lang = %#v source=%q", metadata["lang"], store.Source("pandoc.metadata.lang"))
 	}
 }
 
@@ -366,9 +336,8 @@ func TestNullResetsArrayWithoutDefault(t *testing.T) {
 	if err := store.MergeYAML(resetPath, "local"); err != nil {
 		t.Fatal(err)
 	}
-	prepared := store.Values()["prepared"].([]any)
-	if len(prepared) != 0 || store.Source("prepared") != "local" {
-		t.Fatalf("prepared = %#v source=%q", prepared, store.Source("prepared"))
+	if _, exists := store.Values()["prepared"]; exists {
+		t.Fatalf("prepared kept: %#v", store.Values()["prepared"])
 	}
 }
 
