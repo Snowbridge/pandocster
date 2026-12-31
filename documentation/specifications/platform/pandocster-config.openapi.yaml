@@ -23,6 +23,15 @@ components:
         Корень настроек. Ключи каркаса перечислены ниже.
       additionalProperties: true
       properties:
+        config-mode:
+          type: string
+          enum:
+            - inclusive # default, отсутствие поля и значение null означают inclusive
+            - exclusive
+          description: >
+            Режим конфигурации. exclusive отменяет все вышестоящие
+            конфиги.
+          nullable: true
         variables:
           $ref: "#/components/schemas/Variables"
         numerators:
