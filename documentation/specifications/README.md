@@ -31,6 +31,7 @@
 | Запуск, общие флаги и коды возврата | [Bootstrap][bootstrap] |
 | Журнал выполнения | [Logger][logger] |
 | Чтение и запись конфига, склейка параметров | [ConfigStore][configstore] |
+| Схема YAML-конфига | [схема YAML-конфига][schema] |
 | Команда `config` | [Config][config] |
 | Субкоманда `config create` | [Config create][create] |
 
@@ -41,5 +42,6 @@
 [bootstrap]: bootstrap.md
 [logger]: platform/logger.md
 [configstore]: platform/configstore.md
+[schema]: platform/pandocster-config.openapi.yaml
 [config]: cli/config/index.md
 [create]: cli/config/create.md

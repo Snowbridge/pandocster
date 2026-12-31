@@ -1,0 +1,159 @@
+openapi: 3.1.0
+info:
+  title: YAML-конфиг pandocster
+  version: 1.0.0
+  description: >
+    Схема файла настроек pandocster.yaml. Корень документа — ключ
+    pandocster. Встроенные дефолты ConfigStore совпадают со значениями
+    default этой схемы.
+paths: {}
+components:
+  schemas:
+    PandocsterConfig:
+      type: object
+      description: YAML-документ настроек pandocster.
+      required:
+        - pandocster
+      properties:
+        pandocster:
+          $ref: "#/components/schemas/PandocsterRoot"
+    PandocsterRoot:
+      type: object
+      description: >
+        Корень настроек. Ключи каркаса перечислены ниже.
+      additionalProperties: true
+      properties:
+        variables:
+          $ref: "#/components/schemas/Variables"
+        numerators:
+          $ref: "#/components/schemas/Numerators"
+        pandoc:
+          $ref: "#/components/schemas/Pandoc"
+        block-code-processors:
+          $ref: "#/components/schemas/BlockCodeProcessors"
+    Variables:
+      type: object
+      description: >
+        Пары «ключ — значение» для подстановки переменных.
+      additionalProperties:
+        type: string
+      default: {}
+    Numerators:
+      type: object
+      description: >
+        Настройки нумераторов. Ключ первого уровня — имя нумератора.
+      additionalProperties:
+        $ref: "#/components/schemas/Numerator"
+      default:
+        "#":
+          delimiter: "."
+          start: 1
+          suffix: "."
+        "##":
+          delimiter: "."
+          start: 1
+          suffix: "."
+    Numerator:
+      type: object
+      description: Настройки одного нумератора.
+      properties:
+        delimiter:
+          type: string
+          description: Разделитель частей номера.
+          default: "."
+        start:
+          type: integer
+          description: Начальное значение счётчика.
+          default: 1
+        suffix:
+          type: string
+          description: Суффикс номера.
+          default: "."
+    Pandoc:
+      type: object
+      description: >
+        Настройки запуска инструмента вёрстки.
+      properties:
+        bin:
+          type: string
+          description: Путь к исполняемому файлу инструмента вёрстки.
+          default: pandoc
+        filters:
+          type: array
+          description: Список фильтров инструмента вёрстки.
+          items:
+            type: string
+          default: []
+        metadata:
+          $ref: "#/components/schemas/PandocMetadata"
+        options:
+          $ref: "#/components/schemas/PandocOptions"
+    PandocMetadata:
+      type: object
+      description: Метаданные документа для инструмента вёрстки.
+      additionalProperties: true
+      default:
+        lang: ru
+        toc-title: Оглавление
+        mainfont: Times New Roman
+        sansfont: Arial
+        monofont: Consolas
+      properties:
+        lang:
+          type: string
+          description: Язык документа.
+          default: ru
+        toc-title:
+          type: string
+          description: Заголовок оглавления.
+          default: Оглавление
+        mainfont:
+          type: string
+          description: Основной шрифт.
+          default: Times New Roman
+        sansfont:
+          type: string
+          description: Шрифт без засечек.
+          default: Arial
+        monofont:
+          type: string
+          description: Моноширинный шрифт.
+          default: Consolas
+    PandocOptions:
+      type: object
+      description: Параметры запуска инструмента вёрстки.
+      additionalProperties: true
+      default:
+        toc: true
+        toc-depth: 3
+        standalone: true
+        embed-resources: true
+        pdf-engine: lualatex
+      properties:
+        toc:
+          type: boolean
+          description: Включает оглавление.
+          default: true
+        toc-depth:
+          type: integer
+          description: Глубина оглавления.
+          default: 3
+        standalone:
+          type: boolean
+          description: Пишет самостоятельный документ.
+          default: true
+        embed-resources:
+          type: boolean
+          description: Встраивает ресурсы в документ.
+          default: true
+        pdf-engine:
+          type: string
+          description: Движок сборки PDF.
+          default: lualatex
+    BlockCodeProcessors:
+      type: object
+      description: >
+        Настройки обработчиков CLI-генератора диаграмм. Содержание
+        элементов эта схема не раскрывает.
+      additionalProperties: true
+      default: {}
