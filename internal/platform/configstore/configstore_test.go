@@ -33,12 +33,16 @@ func TestApplyDefaultsWritesDefaults(t *testing.T) {
 		t.Fatalf("pandoc.bin = %#v", pandoc["bin"])
 	}
 	numerators := store.Values()["numerators"].(map[string]any)
-	heading := numerators["#"].(map[string]any)
-	if heading["delimiter"] != "." || heading["start"] != 1 || heading["suffix"] != "." {
-		t.Fatalf("numerators.# = %#v", heading)
+	if len(numerators) != 0 || store.Source("numerators") != "defaults" {
+		t.Fatalf("numerators = %#v source=%q", numerators, store.Source("numerators"))
 	}
-	if store.Source("numerators.#.start") != "defaults" {
-		t.Fatalf("numerators.#.start source = %q", store.Source("numerators.#.start"))
+	variables := store.Values()["variables"].(map[string]any)
+	if len(variables) != 0 || store.Source("variables") != "defaults" {
+		t.Fatalf("variables = %#v source=%q", variables, store.Source("variables"))
+	}
+	processors := store.Values()["block-code-processors"].(map[string]any)
+	if len(processors) != 0 || store.Source("block-code-processors") != "defaults" {
+		t.Fatalf("block-code-processors = %#v source=%q", processors, store.Source("block-code-processors"))
 	}
 	metadata := pandoc["metadata"].(map[string]any)
 	if metadata["lang"] != "ru" || metadata["toc-title"] != "Оглавление" {
@@ -397,7 +401,7 @@ func TestWriteYAMLDefaultsAndEffective(t *testing.T) {
 		t.Fatalf("defaults path = %q", written)
 	}
 	defaultsText := readFile(t, written)
-	if !containsAll(defaultsText, "pandocster:", "bin: pandoc", "lang: ru") {
+	if !containsAll(defaultsText, "pandocster:", "bin: pandoc", "lang: ru", "variables:", "numerators:", "block-code-processors:", "filters: []") {
 		t.Fatalf("defaults yaml = %q", defaultsText)
 	}
 	if containsAll(defaultsText, "title: Local") {

@@ -223,10 +223,11 @@ func (s *Store) WriteYAML(path string, valueSet string, replace bool) (string, e
 	if err != nil {
 		return "", err
 	}
-	runtime := viper.New()
-	runtime.SetConfigType("yaml")
-	runtime.Set(rootKey, values)
-	if err := runtime.WriteConfigAs(resolved); err != nil {
+	data, err := yaml.Marshal(map[string]any{rootKey: values})
+	if err != nil {
+		return "", fmt.Errorf("write config: %w", err)
+	}
+	if err := os.WriteFile(resolved, data, 0o644); err != nil {
 		return "", fmt.Errorf("write config: %w", err)
 	}
 	return resolved, nil

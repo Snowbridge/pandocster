@@ -64,7 +64,13 @@ func TestConfigPrintsDefaultsAndWritesJournal(t *testing.T) {
 	if !strings.Contains(stdout.String(), "pandoc.bin = pandoc  (defaults)\n") {
 		t.Fatalf("stdout = %q", stdout.String())
 	}
-	if !strings.Contains(stdout.String(), "numerators.#.start = 1  (defaults)\n") {
+	if !strings.Contains(stdout.String(), "numerators = {}  (defaults)\n") {
+		t.Fatalf("stdout = %q", stdout.String())
+	}
+	if !strings.Contains(stdout.String(), "variables = {}  (defaults)\n") {
+		t.Fatalf("stdout = %q", stdout.String())
+	}
+	if !strings.Contains(stdout.String(), "block-code-processors = {}  (defaults)\n") {
 		t.Fatalf("stdout = %q", stdout.String())
 	}
 	if !strings.Contains(stdout.String(), "pandoc.metadata.toc-title = Оглавление  (defaults)\n") {
