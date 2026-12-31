@@ -86,7 +86,7 @@ func Run(args []string, stdout io.Writer, stderr io.Writer) int {
 	root.PersistentFlags().StringVar(&opts.ignoreConfig, "ignore-config", "", "Exclude a YAML config from the run")
 	wrapRepeatingFlags(root.PersistentFlags())
 
-	root.AddCommand(&cobra.Command{
+	configCmd := &cobra.Command{
 		Use:   "config",
 		Short: "Print the source chain and effective parameter values",
 		Args:  cobra.NoArgs,
@@ -105,7 +105,35 @@ func Run(args []string, stdout io.Writer, stderr io.Writer) int {
 			}
 			return nil
 		},
-	})
+	}
+
+	createFlags := config.CreateFlags{}
+	createCmd := &cobra.Command{
+		Use:   "create",
+		Short: "Write a local or user config file",
+		Args:  cobra.NoArgs,
+		RunE: func(cmd *cobra.Command, _ []string) error {
+			if opts.version {
+				fmt.Fprintln(stdout, version.String())
+				return nil
+			}
+			opts.workspaceSet = cmd.Flags().Changed("workspace")
+			code := runPrepared(cmd, args, opts, startedAt, stderr, func(store *configstore.Store, workspace string) int {
+				return config.RunCreate(store, workspace, createFlags, stdout)
+			})
+			commandCode = code
+			if code != 0 {
+				return fmt.Errorf("command failed")
+			}
+			return nil
+		},
+	}
+	createCmd.Flags().BoolVar(&createFlags.User, "user", false, "Write the user config file")
+	createCmd.Flags().BoolVar(&createFlags.Defaults, "default", false, "Write built-in default values")
+	createCmd.Flags().BoolVar(&createFlags.Force, "force", false, "Replace an existing config file")
+	wrapRepeatingFlags(createCmd.Flags())
+	configCmd.AddCommand(createCmd)
+	root.AddCommand(configCmd)
 
 	if err := root.Execute(); err != nil {
 		if commandCode != 0 {

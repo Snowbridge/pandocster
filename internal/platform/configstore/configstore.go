@@ -40,7 +40,17 @@ var serviceFlags = map[string]struct{}{
 	"verbose":       {},
 	"workspace":     {},
 	"ignore-config": {},
+	"user":          {},
+	"default":       {},
+	"force":         {},
 }
+
+const (
+	// ValueSetEffective writes the current merged parameter values.
+	ValueSetEffective = "effective"
+	// ValueSetDefaults writes the built-in default parameter values.
+	ValueSetDefaults = "defaults"
+)
 
 // Flag describes one parsed CLI flag for ConfigStore.
 type Flag struct {
@@ -167,6 +177,73 @@ func (s *Store) Chain() []ChainItem {
 	items := make([]ChainItem, len(s.chain))
 	copy(items, s.chain)
 	return items
+}
+
+// WriteYAML writes a YAML config file and returns the resolved path.
+func (s *Store) WriteYAML(path string, valueSet string, replace bool) (string, error) {
+	resolved, err := s.resolveWritePath(path)
+	if err != nil {
+		return "", err
+	}
+	if err := os.MkdirAll(filepath.Dir(resolved), 0o755); err != nil {
+		return "", fmt.Errorf("create config directory: %w", err)
+	}
+	if !replace {
+		_, statErr := os.Stat(resolved)
+		if statErr == nil {
+			return "", fmt.Errorf("config file already exists: %s", resolved)
+		}
+		if !os.IsNotExist(statErr) {
+			return "", fmt.Errorf("stat config: %w", statErr)
+		}
+	}
+
+	values, err := s.writeValues(valueSet)
+	if err != nil {
+		return "", err
+	}
+	runtime := viper.New()
+	runtime.SetConfigType("yaml")
+	runtime.Set(rootKey, values)
+	if err := runtime.WriteConfigAs(resolved); err != nil {
+		return "", fmt.Errorf("write config: %w", err)
+	}
+	return resolved, nil
+}
+
+func (s *Store) resolveWritePath(path string) (string, error) {
+	if path == "" {
+		return "", fmt.Errorf("empty config path")
+	}
+	return expandPath(path, s.baseDir), nil
+}
+
+func (s *Store) writeValues(valueSet string) (map[string]any, error) {
+	var values map[string]any
+	switch valueSet {
+	case ValueSetDefaults:
+		values = builtInDefaults()
+	case ValueSetEffective:
+		values = s.Values()
+	default:
+		return nil, fmt.Errorf("unknown value set %s", valueSet)
+	}
+	return stripWriteKeys(values, s.flags), nil
+}
+
+func stripWriteKeys(values map[string]any, flags map[string]Flag) map[string]any {
+	filtered := cloneMap(values)
+	for key := range filtered {
+		if _, service := serviceFlags[key]; service {
+			delete(filtered, key)
+			continue
+		}
+		flag, exists := flags[key]
+		if exists && flag.HasDefault {
+			delete(filtered, key)
+		}
+	}
+	return filtered
 }
 
 func (s *Store) applyDefaults() {

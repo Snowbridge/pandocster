@@ -3,6 +3,7 @@ package configstore
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -390,6 +391,129 @@ func TestYAMLDropsFlagWithDefault(t *testing.T) {
 	if _, exists := store.Values()["mode"]; exists {
 		t.Fatalf("mode kept: %#v", store.Values())
 	}
+}
+
+func TestWriteYAMLDefaultsAndEffective(t *testing.T) {
+	isolateEnv(t)
+	workspace := t.TempDir()
+	store := New(workspace, nil, nil)
+	if err := store.MergeYAML(writeNamedConfig(t, workspace, "local.yaml", "pandocster:\n  pandoc:\n    metadata:\n      title: Local\n"), "local"); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.MergeArgs([]Flag{
+		{Name: "user", Value: true, HasDefault: true, Changed: true},
+		{Name: "default", Value: true, HasDefault: true, Changed: true},
+		{Name: "force", Value: true, HasDefault: true, Changed: true},
+		{Name: "prepared", Value: "from-cli", HasDefault: false, Changed: true},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	values := store.Values()
+	if _, exists := values["user"]; exists {
+		t.Fatalf("user flag merged: %#v", values)
+	}
+	if _, exists := values["default"]; exists {
+		t.Fatalf("default flag merged: %#v", values)
+	}
+	if _, exists := values["force"]; exists {
+		t.Fatalf("force flag merged: %#v", values)
+	}
+
+	defaultsPath := filepath.Join(workspace, "defaults.yaml")
+	written, err := store.WriteYAML(defaultsPath, ValueSetDefaults, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if written != defaultsPath {
+		t.Fatalf("defaults path = %q", written)
+	}
+	defaultsText := readFile(t, written)
+	if !containsAll(defaultsText, "pandocster:", "bin: pandoc", "lang: ru") {
+		t.Fatalf("defaults yaml = %q", defaultsText)
+	}
+	if containsAll(defaultsText, "title: Local") {
+		t.Fatalf("defaults yaml kept effective title: %q", defaultsText)
+	}
+
+	effectivePath := filepath.Join(workspace, "effective.yaml")
+	written, err = store.WriteYAML("effective.yaml", ValueSetEffective, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if written != effectivePath {
+		t.Fatalf("effective path = %q", written)
+	}
+	effectiveText := readFile(t, written)
+	if !containsAll(effectiveText, "title: Local", "prepared: from-cli") {
+		t.Fatalf("effective yaml = %q", effectiveText)
+	}
+	if containsAll(effectiveText, "user:") || containsAll(effectiveText, "force:") {
+		t.Fatalf("effective yaml kept service flags: %q", effectiveText)
+	}
+}
+
+func TestWriteYAMLCreatesDirectoriesAndHonorsForce(t *testing.T) {
+	isolateEnv(t)
+	workspace := t.TempDir()
+	store := New(workspace, nil, nil)
+	nested := filepath.Join(workspace, "nested", "dir", "pandocster.yaml")
+	if _, err := store.WriteYAML(nested, ValueSetDefaults, false); err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := store.WriteYAML(nested, ValueSetDefaults, false); err == nil {
+		t.Fatal("WriteYAML() expected existing file error")
+	}
+	if err := os.WriteFile(nested, []byte("old\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := store.WriteYAML(nested, ValueSetDefaults, true); err != nil {
+		t.Fatal(err)
+	}
+	text := readFile(t, nested)
+	if text == "old\n" || !containsAll(text, "pandocster:") {
+		t.Fatalf("replaced yaml = %q", text)
+	}
+}
+
+func TestWriteYAMLExpandsUserPath(t *testing.T) {
+	isolateEnv(t)
+	workspace := t.TempDir()
+	store := New(workspace, nil, nil)
+	written, err := store.WriteYAML("~/.config/pandocster/pandocster.yaml", ValueSetDefaults, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	home := os.Getenv("HOME")
+	want := filepath.Join(home, ".config", "pandocster", "pandocster.yaml")
+	if written != want {
+		t.Fatalf("written = %q, want %q", written, want)
+	}
+}
+
+func writeNamedConfig(t *testing.T, dir string, name string, content string) string {
+	t.Helper()
+	path := filepath.Join(dir, name)
+	writeFile(t, path, content)
+	return path
+}
+
+func readFile(t *testing.T, path string) string {
+	t.Helper()
+	data, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(data)
+}
+
+func containsAll(text string, parts ...string) bool {
+	for _, part := range parts {
+		if !strings.Contains(text, part) {
+			return false
+		}
+	}
+	return true
 }
 
 func isolateEnv(t *testing.T) {

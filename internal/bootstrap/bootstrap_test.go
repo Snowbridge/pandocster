@@ -277,6 +277,62 @@ func TestWorkspaceFlagBeforeCommand(t *testing.T) {
 	}
 }
 
+func TestConfigCreateLocalUserDefaultAndForce(t *testing.T) {
+	workspace := isolateHome(t)
+	chdir(t, workspace)
+	home := os.Getenv("HOME")
+
+	var stdout bytes.Buffer
+	var stderr bytes.Buffer
+	if code := Run([]string{"config", "create"}, &stdout, &stderr); code != 0 {
+		t.Fatalf("Run(create) = %d, stderr = %q", code, stderr.String())
+	}
+	localPath := filepath.Join(workspace, "pandocster.yaml")
+	if stdout.String() != "created: "+localPath+"\n" {
+		t.Fatalf("stdout = %q", stdout.String())
+	}
+
+	stdout.Reset()
+	stderr.Reset()
+	if code := Run([]string{"config", "create"}, &stdout, &stderr); code != 2 {
+		t.Fatalf("Run(create existing) = %d, want 2", code)
+	}
+
+	writeFile(t, localPath, "pandocster:\n  pandoc:\n    metadata:\n      title: Keep\n")
+	stdout.Reset()
+	if code := Run([]string{"config", "create", "--force", "--default"}, &stdout, &stderr); code != 0 {
+		t.Fatalf("Run(create force) = %d, stderr = %q", code, stderr.String())
+	}
+	data, err := os.ReadFile(localPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(data), "title: Keep") || !strings.Contains(string(data), "pandocster:") {
+		t.Fatalf("forced yaml = %q", string(data))
+	}
+
+	other := t.TempDir()
+	stdout.Reset()
+	if code := Run([]string{"config", "create", "--user", "--workspace", other}, &stdout, &stderr); code != 0 {
+		t.Fatalf("Run(create user) = %d, stderr = %q", code, stderr.String())
+	}
+	userPath := filepath.Join(home, ".config", "pandocster", "pandocster.yaml")
+	if stdout.String() != "created: "+userPath+"\n" {
+		t.Fatalf("stdout = %q", stdout.String())
+	}
+	if _, err := os.Stat(filepath.Join(other, "pandocster.yaml")); err == nil {
+		t.Fatal("user create wrote local config")
+	}
+
+	stdout.Reset()
+	if code := Run([]string{"config"}, &stdout, &stderr); code != 0 {
+		t.Fatalf("Run(config) = %d, stderr = %q", code, stderr.String())
+	}
+	if !strings.Contains(stdout.String(), "chain:\n") || !strings.Contains(stdout.String(), "values:\n") {
+		t.Fatalf("config stdout = %q", stdout.String())
+	}
+}
+
 func journalFiles(t *testing.T) []string {
 	t.Helper()
 	matches, err := filepath.Glob(filepath.Join(os.TempDir(), "pandocster-log-*.json"))

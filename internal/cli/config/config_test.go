@@ -57,6 +57,51 @@ func TestRunPrintsChainAndValues(t *testing.T) {
 	}
 }
 
+func TestRunCreateWritesLocalAndUser(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home)
+	workspace := t.TempDir()
+	store := configstore.New(workspace, nil, nil)
+	if err := store.MergeArgs(nil); err != nil {
+		t.Fatal(err)
+	}
+
+	var stdout bytes.Buffer
+	if code := RunCreate(store, workspace, CreateFlags{}, &stdout); code != 0 {
+		t.Fatalf("RunCreate() = %d", code)
+	}
+	localPath := filepath.Join(workspace, "pandocster.yaml")
+	if stdout.String() != "created: "+localPath+"\n" {
+		t.Fatalf("stdout = %q", stdout.String())
+	}
+
+	stdout.Reset()
+	if code := RunCreate(store, workspace, CreateFlags{User: true, Defaults: true}, &stdout); code != 0 {
+		t.Fatalf("RunCreate(user) = %d", code)
+	}
+	userPath := filepath.Join(home, ".config", "pandocster", "pandocster.yaml")
+	if stdout.String() != "created: "+userPath+"\n" {
+		t.Fatalf("stdout = %q", stdout.String())
+	}
+}
+
+func TestRunCreateExistingFileReturnsTwo(t *testing.T) {
+	workspace := t.TempDir()
+	store := configstore.New(workspace, nil, nil)
+	path := filepath.Join(workspace, "pandocster.yaml")
+	if err := writeConfig(path, "old\n"); err != nil {
+		t.Fatal(err)
+	}
+	var stdout bytes.Buffer
+	if code := RunCreate(store, workspace, CreateFlags{}, &stdout); code != 2 {
+		t.Fatalf("RunCreate() = %d, want 2", code)
+	}
+	if stdout.Len() != 0 {
+		t.Fatalf("stdout = %q", stdout.String())
+	}
+}
+
 func writeConfig(path string, content string) error {
 	return os.WriteFile(path, []byte(content), 0o644)
 }
