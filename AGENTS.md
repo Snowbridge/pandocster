@@ -18,6 +18,8 @@ Until the user explicitly says otherwise:
 - Work only on the current branch. Do not inspect other branches.
 - Do not search outside this workspace for anything related to the product.
   The workspace roots are `application` and `../playbook/`.
+  Reading and writing the tracker named in `tracking.md` is in scope
+  when the task is about a board or tracker record.
 - Do not open neighboring or archived chats. Do not use information from
   other dialogs.
 
@@ -25,6 +27,7 @@ Until the user explicitly says otherwise:
 | --- | --- |
 | Where an artifact lives | `documentation/product-intent/product-profile/artifacts.md` |
 | Profile slot value | `documentation/product-intent/product-profile/index.md` |
+| Where initiatives are tracked | `documentation/product-intent/product-profile/tracking.md` |
 | Work rules | `../playbook/README.md` |
 | Layer change order | `../playbook/workflow/change-flow.md` |
 | Git-flow | `../playbook/workflow/generic-git-flow.md` |
@@ -86,6 +89,7 @@ Typical work uses `.agents/skills/<name>/SKILL.md`:
 | Task | Skill |
 | --- | --- |
 | Unclear task type | `playbook-orient` |
+| Board or tracker task | `work-tracker-task` |
 | Gate check before write | `artifact-gate-check` |
 | Profile | `update-product-profile` |
 | Term | `write-glossary-term` |
